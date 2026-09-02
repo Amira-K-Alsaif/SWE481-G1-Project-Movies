@@ -1,6 +1,23 @@
+# Scala / JVM compiled files
 *.class
 *.tasty
-*.log
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+# Virtual machine crash logs
 hs_err_pid*
+
+# Angular dependencies
+node_modules/
+
+# Build files
+dist/
+target/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+
+# Logs
+*.log
