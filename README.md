@@ -2,7 +2,7 @@
 
 ## Overview
 
-A web application for browsing, searching, and renting movies based on IMDb database.
+A web application for browsing, searching, and renting movies based on the IMDb database.
 
 ## Team
 
