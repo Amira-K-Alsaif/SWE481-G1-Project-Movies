@@ -21,3 +21,7 @@ target/
 
 # Logs
 *.log
+
+# Environment files
+*.env
+!config/config.example.env
