@@ -37,7 +37,11 @@ Database-related files are located in the `DB/` directory:
 3. Run `database-schema.sql` to create the required tables.
 4. Run `data-loading.sql` to populate the tables with the movie dataset.
 
-For the complete database schema, see [`database-schema.sql`](DB/database-schema.sql).  
+### Database Schema
+
+The database schema includes the movie-related tables required by the application, as well as an `employees` table for the employee dashboard functionality.
+
+For the complete database schema, including tables, columns, primary keys, and foreign keys, see [`database-schema.sql`](DB/database-schema.sql). 
 
 ## Environment Configuration
 
