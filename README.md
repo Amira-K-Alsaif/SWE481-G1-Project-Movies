@@ -54,3 +54,5 @@ Database connectivity requires the following configuration values:
 Each developer must configure these values locally using their own PostgreSQL environment.
 
 The backend configuration will use these values when establishing the database connection.
+
+-
