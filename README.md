@@ -60,6 +60,7 @@ config/config.example.env
 
 Required environment variables:
 
+<<<<<<< HEAD
 DB_DRIVER  
 DB_URL  
 DB_USER  
@@ -134,3 +135,8 @@ PostgreSQL Database
 Health endpoint used to verify frontend-backend connectivity:
 
 GET /health
+=======
+The backend configuration will use these values when establishing the database connection.
+
+-
+>>>>>>> origin/main
