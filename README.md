@@ -48,7 +48,11 @@ SELECT COUNT(*) FROM movies;
 
 Expected result:
 
-9052
+### Database Schema
+
+The database schema includes the movie-related tables required by the application, as well as an `employees` table for the employee dashboard functionality.
+
+For the complete database schema, including tables, columns, primary keys, and foreign keys, see [`database-schema.sql`](DB/database-schema.sql). 
 
 ## Environment Configuration
 
@@ -60,7 +64,6 @@ config/config.example.env
 
 Required environment variables:
 
-<<<<<<< HEAD
 DB_DRIVER  
 DB_URL  
 DB_USER  
@@ -135,8 +138,3 @@ PostgreSQL Database
 Health endpoint used to verify frontend-backend connectivity:
 
 GET /health
-=======
-The backend configuration will use these values when establishing the database connection.
-
--
->>>>>>> origin/main
