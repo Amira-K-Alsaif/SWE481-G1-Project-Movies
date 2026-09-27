@@ -2,7 +2,7 @@
 
 ## Overview
 
-A web application for browsing, searching, and renting movies based on the IMDb database.
+A full-stack web application for browsing, searching, and renting movies using the IMDb dataset.
 
 ## Team
 
@@ -14,28 +14,39 @@ A web application for browsing, searching, and renting movies based on the IMDb 
 ## Technology Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Frontend | Angular 2+ |
+|---|---|
+| Frontend | Angular |
 | Backend | Play Framework (Scala) |
 | Database | PostgreSQL |
 
+## Project Structure
 
+SWE381/
+├── backend/        # Play Framework + Scala backend
+├── frontend/       # Angular frontend
+├── DB/             # Database schema and data-loading scripts
+├── config/         # Environment configuration example
+└── README.md
 
-## Database
+## Database Setup
 
-The project uses PostgreSQL as its database management system.
+Database files are located in:
 
-Database-related files are located in the `DB/` directory:
+DB/
+├── database-schema.sql
+└── data-loading.sql
 
-- [`database-schema.sql`](DB/database-schema.sql) – Defines the database schema, including tables, columns, primary keys, and foreign keys.
-- [`data-loading.sql`](DB/data-loading.sql) – Populates the database with the provided movie dataset.
-
-### Database Setup
+Setup steps:
 
 1. Install PostgreSQL.
 2. Create a local database named `moviedb`.
-3. Run `database-schema.sql` to create the required tables.
-4. Run `data-loading.sql` to populate the tables with the movie dataset.
+3. Run `DB/database-schema.sql`.
+4. Run `DB/data-loading.sql`.
+5. Verify the data using:
+
+SELECT COUNT(*) FROM movies;
+
+Expected result:
 
 ### Database Schema
 
@@ -45,16 +56,85 @@ For the complete database schema, including tables, columns, primary keys, and f
 
 ## Environment Configuration
 
-Sensitive configuration values, such as database credentials, must not be committed to the repository.
+Sensitive values must not be committed to GitHub.
 
-Database connectivity requires the following configuration values:
+Reference file:
 
-- `DB_HOST`
-- `DB_PORT`
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASSWORD`
+config/config.example.env
 
-Each developer must configure these values locally using their own PostgreSQL environment.
+Required environment variables:
 
-The backend configuration will use these values when establishing the database connection.
+DB_DRIVER  
+DB_URL  
+DB_USER  
+DB_PASSWORD
+
+Each developer must define these values locally before running the backend.
+
+Backend configuration file:
+
+backend/conf/application.conf
+
+## Backend
+
+Backend path:
+
+backend/
+
+Main configuration:
+
+backend/conf/application.conf
+
+Routes:
+
+backend/conf/routes
+
+Controllers:
+
+backend/app/controllers/
+
+Run the backend from:
+
+backend/
+
+Command:
+
+sbt run
+
+## Frontend
+
+Frontend path:
+
+frontend/
+
+Main Angular source:
+
+frontend/src/
+
+Local environment configuration:
+
+frontend/src/environments/environment.ts
+
+Reference environment file:
+
+frontend/src/environments/environment.example.ts
+
+Install dependencies:
+
+npm install
+
+Run the frontend:
+
+npm start
+
+## Current Integration
+
+Angular Frontend
+↓ HTTP
+Play Framework Backend
+↓ JDBC
+PostgreSQL Database
+
+Health endpoint used to verify frontend-backend connectivity:
+
+GET /health
