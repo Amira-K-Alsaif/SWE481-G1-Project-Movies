@@ -20,3 +20,51 @@ export interface Movie {
   genres: GenreRef[];
   stars: StarRef[];
 }
+
+/** One movie in the search results (first 3 genres and first 3 stars). */
+export interface MovieSummary {
+  id: string;
+  title: string;
+  year: number;
+  director: string;
+  rating: number | null;
+  genres: GenreRef[];
+  stars: StarRef[];
+}
+
+/** One page of search results. */
+export interface PagedResponse<T> {
+  items: T[];
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+/** Query params of GET /api/v1/movies/search (advanced search form). */
+export interface AdvancedSearchQuery {
+  title?: string;
+  year?: number;
+  director?: string;
+  star?: string;
+  sortBy?: 'title' | 'rating';
+  order?: 'asc' | 'desc';
+  page?: number;
+  limit?: 10 | 25 | 50 | 100;
+}
+
+/** Query params of GET /api/v1/movies/fulltext-search (main search box). */
+export interface FulltextSearchQuery {
+  q: string;
+  sortBy?: 'title' | 'rating';
+  order?: 'asc' | 'desc';
+  page?: number;
+  limit?: 10 | 25 | 50 | 100;
+}
+
+/** One suggestion from GET /api/v1/movies/autocomplete. */
+export interface AutocompleteItem {
+  id: string;
+  title: string;
+  year: number;
+}

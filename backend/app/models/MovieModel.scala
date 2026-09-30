@@ -26,4 +26,31 @@ class MovieModel @Inject() (dsl: DSLContext) {
     * s.id = sm.starId WHERE sm.movieId = ?
     */
   def findStars(movieId: String): Seq[Stars] = ???
+
+  /** Advanced search (title, year, director, star name combined with AND), one page of results.
+    * TODO (Phase 4): SELECT m.* FROM movies m ... WHERE title ILIKE ? AND year = ? AND director
+    * ILIKE ? AND star name ILIKE ? ORDER BY sortBy order LIMIT ? OFFSET ?
+    */
+  def search(
+      title: Option[String],
+      year: Option[Int],
+      director: Option[String],
+      star: Option[String],
+      sortBy: String,
+      order: String,
+      page: Int,
+      limit: Int
+  ): Seq[Movies] = ???
+
+  /** Full-text search on title, every word as a prefix, one page of results. TODO (Phase 4): SELECT
+    * * FROM movies WHERE to_tsvector('simple', title) @@ to_tsquery('simple', 'good:* & u:*') ORDER
+    * BY sortBy order LIMIT ? OFFSET ?
+    */
+  def fulltextSearch(q: String, sortBy: String, order: String, page: Int, limit: Int): Seq[Movies] =
+    ???
+
+  /** Autocomplete suggestions with the same full-text matching as fulltextSearch. TODO (Phase 4):
+    * same query as fulltextSearch with LIMIT maxResults
+    */
+  def autocomplete(q: String, maxResults: Int): Seq[Movies] = ???
 }
