@@ -7,7 +7,7 @@ import org.jooq.impl.DSL
 import play.api.db.Database
 
 /** Builds one jOOQ DSLContext from Play's database connection pool. */
-class DSLContextProvider @Inject()(db: Database) extends Provider[DSLContext] {
+class DSLContextProvider @Inject() (db: Database) extends Provider[DSLContext] {
   override def get(): DSLContext = DSL.using(db.dataSource, SQLDialect.POSTGRES)
 }
 
