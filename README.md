@@ -46,6 +46,9 @@ PostgreSQL
 
 ```
 SWE381/
+├── .github/workflows/
+│   ├── project-structure-check.yml  # Checks required folders exist
+│   └── lint.yml                     # Lint & format checks on every PR to main
 ├── DB/
 │   ├── database-schema.sql          # Tables, keys, and the employees table
 │   └── data-loading.sql             # IMDb data inserts
@@ -53,8 +56,9 @@ SWE381/
 │   └── config.example.env           # Template for local environment variables
 ├── backend/
 │   ├── build.sbt                    # Dependencies + the jooqGenerate task
+│   ├── .scalafmt.conf               # Scala formatting rules
 │   ├── project/
-│   │   ├── plugins.sbt              # Play sbt plugin
+│   │   ├── plugins.sbt              # Play and Scalafmt sbt plugins
 │   │   └── build.sbt                # Build-time dependencies for jOOQ code generation
 │   ├── conf/
 │   │   ├── application.conf         # DB, CORS, and module configuration (reads env variables)
@@ -86,6 +90,8 @@ SWE381/
 │               ├── pojos/           # One POJO (Scala case class) per table
 │               └── records/
 └── frontend/
+    ├── eslint.config.js             # ESLint rules
+    ├── .prettierrc                  # Prettier formatting rules
     └── src/
         ├── environments/
         │   ├── environment.example.ts   # Template for the backend URL
@@ -211,6 +217,34 @@ Expected response:
 ```json
 {"status":"ok","message":"Backend is connected"}
 ```
+
+## Linting & Formatting
+
+Every pull request to `main` runs the **Lint & Format** workflow ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)). A PR cannot be merged until both checks pass.
+
+| Part | Tool | Config file |
+|---|---|---|
+| Frontend | ESLint (linting) + Prettier (formatting) | [`eslint.config.js`](frontend/eslint.config.js), [`.prettierrc`](frontend/.prettierrc) |
+| Backend | Scalafmt (formatting) | [`.scalafmt.conf`](backend/.scalafmt.conf) |
+
+Before pushing, run these to fix issues locally.
+
+From `frontend/`:
+
+```bash
+npm run lint
+npm run format
+```
+
+From `backend/`:
+
+```bash
+sbt scalafmtAll scalafmtSbt
+```
+
+To only check without changing files (same as CI): `npm run format:check` and `sbt scalafmtCheckAll scalafmtSbtCheck`.
+
+The generated jOOQ code in `backend/app/generated/` is excluded from formatting. If you change a rule in one of the config files, reformat the whole project and commit the result in the same PR.
 
 ## Recommended Editor Setup
 
