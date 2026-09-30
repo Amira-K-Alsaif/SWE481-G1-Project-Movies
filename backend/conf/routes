@@ -6,3 +6,10 @@
 
 # for test conaction
 GET     /health     controllers.HealthController.health
+
+
+# ---------------------------------------------------------------
+# for single movie page
+GET     /api/v1/movies/:id      controllers.MovieController.getById(id: String)
+# for single star page
+GET     /api/v1/stars/:id       controllers.StarController.getById(id: String)
