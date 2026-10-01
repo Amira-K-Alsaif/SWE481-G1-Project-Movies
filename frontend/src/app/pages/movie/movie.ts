@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Movie } from '../../models/movie.model';
 import { MovieService } from '../../services/movie.service';
 
+/** Single movie page: genre links to browsing and star links to the star page */
 @Component({
   imports: [RouterLink],
   selector: 'app-single-movie',
@@ -18,12 +19,14 @@ export class SingleMovie implements OnInit {
 
   protected readonly errorMessage = signal('');
 
+  /** Loads the movie every time the :id path param changes */
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
       this.loadMovie(params.get('id') ?? '');
     });
   }
 
+  /** Calls getById; on error, shows the message from the response body */
   private loadMovie(id: string): void {
     this.errorMessage.set('');
     this.movieService.getById(id).subscribe({

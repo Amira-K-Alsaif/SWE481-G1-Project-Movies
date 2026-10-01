@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Customer } from '../../models/auth.model';
 import { AuthService } from '../../services/auth.service';
 
+/** Customer login page: email and password form, and a Logout button */
 @Component({
   selector: 'app-login',
   templateUrl: './login.html',
@@ -16,6 +17,7 @@ export class Login {
 
   protected readonly errorMessage = signal('');
 
+  /** Sends { email, password }; shows the customer on success, the response error on failure */
   protected login(event: Event, email: string, password: string): void {
     event.preventDefault();
     this.message.set('');
@@ -31,6 +33,7 @@ export class Login {
     });
   }
 
+  /** Logs out; always clickable, so it works while login returns 501 */
   protected logout(): void {
     this.message.set('');
     this.errorMessage.set('');
