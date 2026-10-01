@@ -1,6 +1,12 @@
 <h1>{{ backendMessage() }}</h1>
 <nav>
-  <a href="/browse">Browse</a>
-  <a href="/dashboard/import">Import XML</a>
+  <ul>
+    <li><a href="/browse">Browse</a></li>
+    <li><a href="/search">Search</a></li>
+    <li><a href="/search/fulltext">Full-text search</a></li>
+    <li><a href="/login">Login</a></li>
+    <li><a href="/dashboard/login">Employee login</a></li>
+    <li><a href="/dashboard/import">Import XML</a></li>
+  </ul>
 </nav>
 <router-outlet />

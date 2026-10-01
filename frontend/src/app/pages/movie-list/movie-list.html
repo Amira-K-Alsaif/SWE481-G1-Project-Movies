@@ -40,7 +40,9 @@
     @for (movie of movies(); track movie.id) {
       <tr>
         <td>{{ movie.id }}</td>
-        <td>{{ movie.title }}</td>
+        <td>
+          <a [routerLink]="['/movies', movie.id]">{{ movie.title }}</a>
+        </td>
         <td>{{ movie.year }}</td>
         <td>{{ movie.director }}</td>
         <td>
@@ -53,7 +55,9 @@
         <td>
           <ul>
             @for (star of movie.stars; track star.id) {
-              <li>{{ star.name }}</li>
+              <li>
+                <a [routerLink]="['/stars', star.id]">{{ star.name }}</a>
+              </li>
             }
           </ul>
         </td>

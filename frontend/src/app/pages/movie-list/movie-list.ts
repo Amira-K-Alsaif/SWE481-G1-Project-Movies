@@ -1,11 +1,12 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { MovieListQuery, MovieSummary } from '../../models/movie.model';
 import { MovieService } from '../../services/movie.service';
 
 /** Movie list page: browse results with sort, limit and Prev/Next; the URL holds the state */
 @Component({
+  imports: [RouterLink],
   selector: 'app-movie-list',
   templateUrl: './movie-list.html',
 })
