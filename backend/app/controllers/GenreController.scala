@@ -24,7 +24,7 @@ class GenreController @Inject() (cc: ControllerComponents, genreModel: GenreMode
     *   401 Unauthorized { "success": false, "error": "User is not logged in" }
     */
   def list = Action { implicit request =>
-    // TODO: Implement after defining API contracts and writing tests    
+    // TODO: Implement after defining API contracts and writing tests
     NotImplemented(
       Json.obj(
         "success" -> false,
