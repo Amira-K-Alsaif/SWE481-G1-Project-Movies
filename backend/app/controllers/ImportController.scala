@@ -6,6 +6,7 @@ import play.api.libs.json.Json
 
 @Singleton
 class ImportController @Inject() (cc: ControllerComponents) extends AbstractController(cc) {
+
   /** Starts importing the three XML files from the employee dashboard.
     *
     * Logic:
@@ -37,6 +38,7 @@ class ImportController @Inject() (cc: ControllerComponents) extends AbstractCont
       )
     )
   }
+
   /** Progress or result of an XML import.
     *
     * Logic:
