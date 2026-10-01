@@ -4,6 +4,7 @@ import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/r
 import { AdvancedSearchQuery, MovieSummary } from '../../models/movie.model';
 import { MovieService } from '../../services/movie.service';
 
+/** Advanced search page (title, year, director, star); the URL holds the state */
 @Component({
   imports: [RouterLink],
   selector: 'app-search',
@@ -33,6 +34,7 @@ export class Search implements OnInit {
     return totalPages !== null && this.page() >= totalPages;
   });
 
+  /** Searches on every URL change, only when at least one search field is set */
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       this.query.set(this.toQuery(params));
@@ -46,6 +48,7 @@ export class Search implements OnInit {
     });
   }
 
+  /** Writes the form fields to the URL (empty fields are removed) and goes back to page 1 */
   protected submit(
     event: Event,
     title: string,
@@ -63,6 +66,7 @@ export class Search implements OnInit {
     });
   }
 
+  /** Merges changes into the URL query params, which runs the search again */
   protected update(changes: Params): void {
     this.router.navigate([], {
       relativeTo: this.route,
@@ -71,6 +75,7 @@ export class Search implements OnInit {
     });
   }
 
+  /** Reads the URL query params and applies the defaults (rating, desc, page 1, limit 25) */
   private toQuery(params: ParamMap): AdvancedSearchQuery {
     const year = params.get('year');
     const limit = Number(params.get('limit'));
@@ -86,6 +91,7 @@ export class Search implements OnInit {
     };
   }
 
+  /** Calls search; on error, clears the table and shows the message from the response */
   private loadMovies(): void {
     this.errorMessage.set('');
     this.movieService.search(this.query()).subscribe({

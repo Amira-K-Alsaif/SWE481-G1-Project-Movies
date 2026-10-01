@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Star } from '../../models/star.model';
 import { StarService } from '../../services/star.service';
 
+/** Single star page: movie links to the movie page; a missing birth year shows N/A */
 @Component({
   imports: [RouterLink],
   selector: 'app-single-star',
@@ -18,12 +19,14 @@ export class SingleStar implements OnInit {
 
   protected readonly errorMessage = signal('');
 
+  /** Loads the star every time the :id path param changes */
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
       this.loadStar(params.get('id') ?? '');
     });
   }
 
+  /** Calls getById; on error, shows the message from the response body */
   private loadStar(id: string): void {
     this.errorMessage.set('');
     this.starService.getById(id).subscribe({

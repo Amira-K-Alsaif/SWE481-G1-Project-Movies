@@ -4,6 +4,7 @@ import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/r
 import { AutocompleteItem, FulltextSearchQuery, MovieSummary } from '../../models/movie.model';
 import { MovieService } from '../../services/movie.service';
 
+/** Main search box: autocomplete suggestions while typing, full-text results on Search or Enter */
 @Component({
   imports: [RouterLink],
   selector: 'app-fulltext-search',
@@ -37,6 +38,7 @@ export class FulltextSearch implements OnInit {
     return totalPages !== null && this.page() >= totalPages;
   });
 
+  /** Runs the full-text search on every URL change, only when q is set */
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       this.query.set(this.toQuery(params));
@@ -49,6 +51,7 @@ export class FulltextSearch implements OnInit {
     });
   }
 
+  /** Calls autocomplete on every keystroke (Phase 4: 3+ characters, 300ms delay, cache) */
   protected suggest(q: string): void {
     this.suggestionsError.set('');
     if (!q) {
@@ -67,6 +70,7 @@ export class FulltextSearch implements OnInit {
     });
   }
 
+  /** Writes q to the URL, clears the suggestions and goes back to page 1 */
   protected submit(event: Event, q: string): void {
     event.preventDefault();
     this.suggestions.set([]);
@@ -74,6 +78,7 @@ export class FulltextSearch implements OnInit {
     this.update({ q: q || null, page: 1 });
   }
 
+  /** Merges changes into the URL query params, which runs the search again */
   protected update(changes: Params): void {
     this.router.navigate([], {
       relativeTo: this.route,
@@ -82,6 +87,7 @@ export class FulltextSearch implements OnInit {
     });
   }
 
+  /** Reads the URL query params and applies the defaults (rating, desc, page 1, limit 25) */
   private toQuery(params: ParamMap): FulltextSearchQuery {
     const limit = Number(params.get('limit'));
     return {
@@ -93,6 +99,7 @@ export class FulltextSearch implements OnInit {
     };
   }
 
+  /** Calls fulltextSearch; on error, clears the table and shows the message from the response */
   private loadMovies(): void {
     this.errorMessage.set('');
     this.movieService.fulltextSearch(this.query()).subscribe({
