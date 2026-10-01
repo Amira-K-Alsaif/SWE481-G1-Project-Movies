@@ -145,4 +145,40 @@ class MovieController @Inject() (cc: ControllerComponents, movieModel: MovieMode
       )
     )
   }
+
+  /** Movie list from browsing: by genre or by the first character of the title.
+    *
+    * Logic:
+    *   - Checks that the user is logged in
+    *   - Exactly one of genreId or startsWith is required
+    *   - startsWith: one character A-Z, 0-9 or * (other first characters), case-insensitive
+    *   - Same sorting and paging as search
+    *   - Next / Previous send the same request with page + 1 / page - 1
+    *
+    * @request
+    *   GET /api/v1/movies?genreId=&startsWith=&sortBy=&order=&page=&limit=
+    *
+    * @return
+    *   200 OK same body as search (no results: "items": [])
+    * @return
+    *   400 Bad Request { "success": false, "error": "Use either genreId or startsWith" }
+    * @return
+    *   401 Unauthorized { "success": false, "error": "User is not logged in" }
+    */
+  def list(
+      genreId: Option[Int],
+      startsWith: Option[String],
+      sortBy: Option[String],
+      order: Option[String],
+      page: Option[Int],
+      limit: Option[Int]
+  ) = Action { implicit request =>
+    // TODO: Implement after defining API contracts and writing tests
+    NotImplemented(
+      Json.obj(
+        "success" -> false,
+        "error" -> "Not yet implemented"
+      )
+    )
+  }
 }

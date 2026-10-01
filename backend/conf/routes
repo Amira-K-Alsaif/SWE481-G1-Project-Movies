@@ -13,6 +13,11 @@ GET     /api/v1/movies/search             controllers.MovieController.search(tit
 GET     /api/v1/movies/fulltext-search    controllers.MovieController.fulltextSearch(q: String, sortBy: Option[String], order: Option[String], page: Option[Int], limit: Option[Int])
 GET     /api/v1/movies/autocomplete       controllers.MovieController.autocomplete(q: String)
 
+GET     /api/v1/genres                    controllers.GenreController.list
+GET     /api/v1/movies                    controllers.MovieController.list(genreId: Option[Int], startsWith: Option[String], sortBy: Option[String], order: Option[String], page: Option[Int], limit: Option[Int])
+POST    /api/v1/dashboard/imports         controllers.ImportController.start
+GET     /api/v1/dashboard/imports/:importId    controllers.ImportController.status(importId: String)
+
 # for customer login / logout
 POST    /api/v1/auth/login                controllers.AuthController.login
 POST    /api/v1/auth/logout               controllers.AuthController.logout

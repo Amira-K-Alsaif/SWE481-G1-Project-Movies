@@ -7,6 +7,7 @@ import {
   AutocompleteItem,
   FulltextSearchQuery,
   Movie,
+  MovieListQuery,
   MovieSummary,
   PagedResponse,
 } from '../models/movie.model';
@@ -56,5 +57,17 @@ export class MovieService {
     return this.http.get<AutocompleteItem[]>(`${this.baseUrl}/movies/autocomplete`, {
       params: { q },
     });
+  }
+
+  /** GET /api/v1/movies: movie list (browse by genre or first character, sort, Next / Previous) */
+  getMovies(query: MovieListQuery): Observable<PagedResponse<MovieSummary>> {
+    let params = new HttpParams();
+    if (query.genreId) params = params.set('genreId', query.genreId);
+    if (query.startsWith) params = params.set('startsWith', query.startsWith);
+    if (query.sortBy) params = params.set('sortBy', query.sortBy);
+    if (query.order) params = params.set('order', query.order);
+    if (query.page) params = params.set('page', query.page);
+    if (query.limit) params = params.set('limit', query.limit);
+    return this.http.get<PagedResponse<MovieSummary>>(`${this.baseUrl}/movies`, { params });
   }
 }

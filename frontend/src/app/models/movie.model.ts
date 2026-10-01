@@ -68,3 +68,13 @@ export interface AutocompleteItem {
   title: string;
   year: number;
 }
+
+/** Query params of GET /api/v1/movies (browse by genre or first character) */
+export interface MovieListQuery {
+  genreId?: number;
+  startsWith?: string;
+  sortBy?: 'title' | 'rating';
+  order?: 'asc' | 'desc';
+  page?: number;
+  limit?: 10 | 25 | 50 | 100;
+}
