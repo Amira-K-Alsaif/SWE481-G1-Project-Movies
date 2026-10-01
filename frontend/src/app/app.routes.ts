@@ -12,6 +12,7 @@ import { ShoppingCart } from './pages/cart/cart';
 import { Checkout } from './pages/checkout/checkout';
 import { DashboardMetadata } from './pages/dashboard-metadata/dashboard-metadata';
 import { DashboardAddStar } from './pages/dashboard-add-star/dashboard-add-star';
+import { DashboardAddMovie } from './pages/dashboard-add-movie/dashboard-add-movie';
 
 export const routes: Routes = [
   { path: 'browse', component: Browse },
@@ -27,4 +28,5 @@ export const routes: Routes = [
   { path: 'checkout', component: Checkout },
   { path: 'dashboard/metadata', component: DashboardMetadata },
   { path: 'dashboard/add-star', component: DashboardAddStar },
+  { path: 'dashboard/add-movie', component: DashboardAddMovie },
 ];

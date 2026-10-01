@@ -66,4 +66,16 @@ class MovieModel @Inject() (dsl: DSLContext) {
       page: Int,
       limit: Int
   ): Seq[Movies] = ???
+
+  /** Adds a movie with one star and one genre (dashboard) through the add_movie stored procedure.
+    * Returns (movieId, starId, genreId, messages), or None if the movie already exists. TODO (Phase
+    * 4): CALL add_movie(title, year, director, starName, genreName)
+    */
+  def addMovie(
+      title: String,
+      year: Int,
+      director: String,
+      starName: String,
+      genreName: String
+  ): Option[(String, String, Int, Seq[String])] = ???
 }

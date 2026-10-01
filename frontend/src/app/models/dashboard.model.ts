@@ -22,3 +22,20 @@ export interface NewStar {
   name: string;
   birthYear: number | null;
 }
+
+/** Body of POST /api/v1/dashboard/movies (one star and one genre) */
+export interface AddMovieRequest {
+  title: string;
+  year: number;
+  director: string;
+  starName: string;
+  genreName: string;
+}
+
+/** Response of POST /api/v1/dashboard/movies */
+export interface NewMovie {
+  movieId: string;
+  starId: string;
+  genreId: number;
+  messages: string[];
+}
