@@ -8,6 +8,10 @@ import { Search } from './pages/search/search';
 import { FulltextSearch } from './pages/fulltext-search/fulltext-search';
 import { SingleMovie } from './pages/movie/movie';
 import { SingleStar } from './pages/star/star';
+import { ShoppingCart } from './pages/cart/cart';
+import { Checkout } from './pages/checkout/checkout';
+import { DashboardMetadata } from './pages/dashboard-metadata/dashboard-metadata';
+import { DashboardAddStar } from './pages/dashboard-add-star/dashboard-add-star';
 
 export const routes: Routes = [
   { path: 'browse', component: Browse },
@@ -19,4 +23,8 @@ export const routes: Routes = [
   { path: 'search/fulltext', component: FulltextSearch },
   { path: 'movies/:id', component: SingleMovie },
   { path: 'stars/:id', component: SingleStar },
+  { path: 'cart', component: ShoppingCart },
+  { path: 'checkout', component: Checkout },
+  { path: 'dashboard/metadata', component: DashboardMetadata },
+  { path: 'dashboard/add-star', component: DashboardAddStar },
 ];

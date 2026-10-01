@@ -1,0 +1,21 @@
+<h1>Add star</h1>
+<form (submit)="addStar($event, name.value, birthYear.value)">
+  <label>
+    Name
+    <input #name type="text" />
+  </label>
+  <label>
+    Birth year (optional)
+    <input #birthYear type="number" />
+  </label>
+  <button type="submit">Add star</button>
+</form>
+@if (errorMessage()) {
+  <p>{{ errorMessage() }}</p>
+}
+@if (newStar(); as star) {
+  <p>
+    Added <a [routerLink]="['/stars', star.id]">{{ star.name }}</a> ({{ star.id }}), birth year:
+    {{ star.birthYear ?? 'N/A' }}
+  </p>
+}

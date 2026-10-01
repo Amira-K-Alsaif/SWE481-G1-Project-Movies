@@ -23,3 +23,10 @@
     }
   </ul>
 }
+<button type="button" (click)="addToCart(movieId())">Add to cart</button>
+@if (cartMessage()) {
+  <p>{{ cartMessage() }}</p>
+}
+@if (cartError()) {
+  <p>{{ cartError() }}</p>
+}

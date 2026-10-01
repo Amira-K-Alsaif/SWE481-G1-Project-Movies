@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { MovieListQuery, MovieSummary } from '../../models/movie.model';
 import { MovieService } from '../../services/movie.service';
+import { CartService } from '../../services/cart.service';
 
 /** Movie list page: browse results with sort, limit and Prev/Next; the URL holds the state */
 @Component({
@@ -17,6 +18,8 @@ export class MovieList implements OnInit {
 
   private readonly router = inject(Router);
 
+  private readonly cartService = inject(CartService);
+
   protected readonly limits = [10, 25, 50, 100];
 
   protected readonly query = signal<MovieListQuery>({});
@@ -26,6 +29,10 @@ export class MovieList implements OnInit {
   protected readonly totalPages = signal<number | null>(null);
 
   protected readonly errorMessage = signal('');
+
+  protected readonly cartMessage = signal('');
+
+  protected readonly cartError = signal('');
 
   protected readonly page = computed(() => this.query().page ?? 1);
 
@@ -49,6 +56,21 @@ export class MovieList implements OnInit {
       relativeTo: this.route,
       queryParams: changes,
       queryParamsHandling: 'merge',
+    });
+  }
+
+  /** Adds one copy of the movie to the cart; on error, shows the message from the response */
+  protected addToCart(movieId: string): void {
+    this.cartMessage.set('');
+    this.cartError.set('');
+    this.cartService.addItem(movieId, 1).subscribe({
+      next: (response) => {
+        this.cartMessage.set(`Added to cart (${response.totalQuantity} in cart)`);
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('Adding to cart failed:', error);
+        this.cartError.set(error.error?.error ?? error.message);
+      },
     });
   }
 
