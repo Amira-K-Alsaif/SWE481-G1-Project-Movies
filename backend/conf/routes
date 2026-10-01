@@ -29,6 +29,7 @@ POST    /api/v1/dashboard/auth/logout     controllers.AuthController.employeeLog
 # for employee dashboard
 GET     /api/v1/dashboard/metadata        controllers.DashboardController.metadata
 POST    /api/v1/dashboard/stars           controllers.DashboardController.addStar
+POST    /api/v1/dashboard/movies          controllers.DashboardController.addMovie
 
 # for shopping cart
 GET     /api/v1/cart                      controllers.CartController.get
