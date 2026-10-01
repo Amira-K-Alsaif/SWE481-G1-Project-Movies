@@ -1,0 +1,51 @@
+<h1>Shopping cart</h1>
+@if (errorMessage()) {
+  <p>{{ errorMessage() }}</p>
+}
+@if (cart(); as cart) {
+  <table>
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Quantity</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of cart.items; track item.movieId) {
+        <tr>
+          <td>
+            <a [routerLink]="['/movies', item.movieId]">{{ item.title }}</a>
+          </td>
+          <td>
+            <label>
+              Quantity
+              <input #quantity type="number" min="0" [value]="item.quantity" />
+            </label>
+          </td>
+          <td>
+            <button type="button" (click)="updateItem(item.movieId, quantity.value)">Update</button>
+            <button type="button" (click)="removeItem(item.movieId)">Remove</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <p>Total quantity: {{ cart.totalQuantity }}</p>
+}
+<h2>Change an item by movie id</h2>
+<label>
+  Movie id
+  <input #movieId type="text" />
+</label>
+<label>
+  Quantity
+  <input #newQuantity type="number" min="0" />
+</label>
+<button type="button" (click)="updateItem(movieId.value, newQuantity.value)">
+  Update quantity
+</button>
+<button type="button" (click)="removeItem(movieId.value)">Remove</button>
+<p>
+  <a routerLink="/checkout">Checkout</a>
+</p>

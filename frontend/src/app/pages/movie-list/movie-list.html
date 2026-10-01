@@ -24,6 +24,12 @@
 @if (errorMessage()) {
   <p>{{ errorMessage() }}</p>
 }
+@if (cartMessage()) {
+  <p>{{ cartMessage() }}</p>
+}
+@if (cartError()) {
+  <p>{{ cartError() }}</p>
+}
 <table>
   <thead>
     <tr>
@@ -34,6 +40,7 @@
       <th>Genres</th>
       <th>Stars</th>
       <th>Rating</th>
+      <th>Cart</th>
     </tr>
   </thead>
   <tbody>
@@ -62,6 +69,9 @@
           </ul>
         </td>
         <td>{{ movie.rating }}</td>
+        <td>
+          <button type="button" (click)="addToCart(movie.id)">Add to cart</button>
+        </td>
       </tr>
     }
   </tbody>
