@@ -145,4 +145,20 @@ class MovieController @Inject() (cc: ControllerComponents, movieModel: MovieMode
       )
     )
   }
+
+  def list(
+      genreId: Option[Int],
+      startsWith: Option[String],
+      sortBy: Option[String],
+      order: Option[String],
+      page: Option[Int],
+      limit: Option[Int]
+  ) = Action { implicit request =>
+    NotImplemented(
+      Json.obj(
+        "success" -> false,
+        "error" -> "Not yet implemented"
+      )
+    )
+  }
 }

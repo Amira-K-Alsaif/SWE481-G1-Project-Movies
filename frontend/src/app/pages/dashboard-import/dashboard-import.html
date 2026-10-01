@@ -1,0 +1,32 @@
+<h1>Import XML</h1>
+<label>
+  Mains file
+  <input #mains type="file" accept=".xml" />
+</label>
+<label>
+  Actors file
+  <input #actors type="file" accept=".xml" />
+</label>
+<label>
+  Casts file
+  <input #casts type="file" accept=".xml" />
+</label>
+<button type="button" (click)="upload(mains.files, actors.files, casts.files)">Upload</button>
+<label>
+  Import id
+  <input #importIdInput type="text" [value]="importId()" />
+</label>
+<button type="button" (click)="checkStatus(importIdInput.value)">Check status</button>
+@if (errorMessage()) {
+  <p>{{ errorMessage() }}</p>
+}
+@if (result(); as result) {
+  <p>Status: {{ result.status }}</p>
+  <p>Movies added: {{ result.moviesAdded }}</p>
+  <p>Stars added: {{ result.starsAdded }}</p>
+  <p>Genres added: {{ result.genresAdded }}</p>
+  <p>Skipped: {{ result.skipped }}</p>
+  @if (result.error) {
+    <p>Error: {{ result.error }}</p>
+  }
+}
