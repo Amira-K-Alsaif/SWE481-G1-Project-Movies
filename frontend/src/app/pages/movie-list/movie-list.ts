@@ -4,6 +4,7 @@ import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { MovieListQuery, MovieSummary } from '../../models/movie.model';
 import { MovieService } from '../../services/movie.service';
 
+/** Movie list page: browse results with sort, limit and Prev/Next; the URL holds the state */
 @Component({
   selector: 'app-movie-list',
   templateUrl: './movie-list.html',
@@ -27,11 +28,13 @@ export class MovieList implements OnInit {
 
   protected readonly page = computed(() => this.query().page ?? 1);
 
+  /** Next stays enabled while totalPages is unknown (e.g. after a 501) */
   protected readonly isLastPage = computed(() => {
     const totalPages = this.totalPages();
     return totalPages !== null && this.page() >= totalPages;
   });
 
+  /** Reloads the list every time the URL query params change */
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       this.query.set(this.toQuery(params));
@@ -39,6 +42,7 @@ export class MovieList implements OnInit {
     });
   }
 
+  /** Merges changes into the URL query params, which reloads the list */
   protected update(changes: Params): void {
     this.router.navigate([], {
       relativeTo: this.route,
@@ -47,6 +51,7 @@ export class MovieList implements OnInit {
     });
   }
 
+  /** Reads the URL query params and applies the defaults (rating, desc, page 1, limit 25) */
   private toQuery(params: ParamMap): MovieListQuery {
     const genreId = params.get('genreId');
     const limit = Number(params.get('limit'));
@@ -60,6 +65,7 @@ export class MovieList implements OnInit {
     };
   }
 
+  /** Calls getMovies; on error, clears the table and shows the message from the response */
   private loadMovies(): void {
     this.errorMessage.set('');
     this.movieService.getMovies(this.query()).subscribe({

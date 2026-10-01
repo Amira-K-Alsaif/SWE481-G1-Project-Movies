@@ -53,7 +53,10 @@ class MovieModel @Inject() (dsl: DSLContext) {
     * same query as fulltextSearch with LIMIT maxResults
     */
   def autocomplete(q: String, maxResults: Int): Seq[Movies] = ???
-
+  /** Movie list for browsing (by genre or first character), one page of results.
+    *
+    * TODO (Phase 4): filter by genre or title prefix, ORDER BY sortBy order, LIMIT ? OFFSET ?
+    */
   def browse(
       genreId: Option[Int],
       startsWith: Option[String],

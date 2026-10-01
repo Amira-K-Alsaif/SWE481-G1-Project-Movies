@@ -69,6 +69,7 @@ export interface AutocompleteItem {
   year: number;
 }
 
+/** Query params of GET /api/v1/movies (browse by genre or first character) */
 export interface MovieListQuery {
   genreId?: number;
   startsWith?: string;

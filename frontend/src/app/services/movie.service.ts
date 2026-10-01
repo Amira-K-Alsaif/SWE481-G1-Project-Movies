@@ -59,6 +59,7 @@ export class MovieService {
     });
   }
 
+  /** GET /api/v1/movies: movie list (browse by genre or first character, sort, Next / Previous) */
   getMovies(query: MovieListQuery): Observable<PagedResponse<MovieSummary>> {
     let params = new HttpParams();
     if (query.genreId) params = params.set('genreId', query.genreId);

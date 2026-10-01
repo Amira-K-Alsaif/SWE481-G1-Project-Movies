@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ImportResult } from '../../models/import.model';
 import { ImportService } from '../../services/import.service';
 
+/** Employee dashboard page: upload the three XML files and check the import status */
 @Component({
   selector: 'app-dashboard-import',
   templateUrl: './dashboard-import.html',
@@ -16,6 +17,7 @@ export class DashboardImport {
 
   protected readonly errorMessage = signal('');
 
+  /** Requires all three files, starts the import and keeps the returned importId */
   protected upload(mains: FileList | null, actors: FileList | null, casts: FileList | null): void {
     const mainsFile = mains?.item(0);
     const actorsFile = actors?.item(0);
@@ -37,6 +39,7 @@ export class DashboardImport {
     });
   }
 
+  /** Gets the import status; the id can be typed, so it works while start returns 501 */
   protected checkStatus(importId: string): void {
     if (!importId) {
       this.errorMessage.set('Enter an import id');
