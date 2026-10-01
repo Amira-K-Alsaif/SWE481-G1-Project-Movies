@@ -16,4 +16,9 @@ class StarModel @Inject() (dsl: DSLContext) {
     * stars_in_movies sm ON m.id = sm.movieId WHERE sm.starId = ?
     */
   def findMovies(starId: String): Seq[Movies] = ???
+
+  /** Inserts a new star (dashboard) and returns the generated id. TODO (Phase 4): generate the next
+    * star id, then INSERT INTO stars (id, name, birthYear) VALUES (?, ?, ?)
+    */
+  def insert(name: String, birthYear: Option[Int]): String = ???
 }
