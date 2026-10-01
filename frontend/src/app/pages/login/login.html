@@ -1,0 +1,22 @@
+<h1>Login</h1>
+<form (submit)="login($event, email.value, password.value)">
+  <label>
+    Email
+    <input #email type="email" />
+  </label>
+  <label>
+    Password
+    <input #password type="password" />
+  </label>
+  <button type="submit">Login</button>
+</form>
+<button type="button" (click)="logout()">Logout</button>
+@if (customer(); as customer) {
+  <p>Logged in as {{ customer.firstName }} {{ customer.lastName }} ({{ customer.email }})</p>
+}
+@if (message()) {
+  <p>{{ message() }}</p>
+}
+@if (errorMessage()) {
+  <p>{{ errorMessage() }}</p>
+}
