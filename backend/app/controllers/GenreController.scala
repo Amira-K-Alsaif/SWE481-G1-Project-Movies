@@ -1,4 +1,4 @@
-package controllers
+/**package controllers
 
 import javax.inject._
 import play.api.mvc._
@@ -33,3 +33,4 @@ class GenreController @Inject() (cc: ControllerComponents, genreModel: GenreMode
     )
   }
 }
+**/
