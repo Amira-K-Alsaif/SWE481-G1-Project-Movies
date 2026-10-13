@@ -1,13 +1,13 @@
 package models
 
-import javax.inject._
+import javax.inject.{Inject, Singleton}
 import org.jooq.DSLContext
-import generated.tables.pojos._
+import models.generated.tables.pojos.Genres
 
-/** Database access for genres (jOOQ). */
 @Singleton
 class GenreModel @Inject() (dsl: DSLContext) {
 
-  /** All genres sorted by name. TODO (Phase 4): SELECT * FROM genres ORDER BY name */
-  def findAll(): Seq[Genres] = ???
+  /** Returns every genre in the database. */
+  def all(): List[Genres] =
+    throw new NotImplementedError("not implemented yet")
 }

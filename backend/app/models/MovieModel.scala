@@ -1,81 +1,100 @@
 package models
 
-import javax.inject._
+import javax.inject.{Inject, Singleton}
 import org.jooq.DSLContext
-import generated.tables.pojos._
 
-/** Database access for movies (jOOQ). */
+/** A single genre, as attached to a movie. */
+case class GenreSummary(id: Int, text: String)
+
+/** A single cast member, as attached to a movie. */
+case class StarSummary(starID: String, name: String)
+
+/** A movie's full detail: core fields plus its rating, genres, and cast. */
+case class MovieDetail(
+  id: String,
+  title: String,
+  year: Int,
+  director: String,
+  rating: Double,
+  genres: List[GenreSummary],
+  stars: List[StarSummary]
+)
+
 @Singleton
 class MovieModel @Inject() (dsl: DSLContext) {
 
-  /** Finds one movie by its id. TODO (Phase 4): SELECT * FROM movies WHERE id = ?
-    */
-  def findById(id: String): Option[Movies] = ???
+  /** Looks up a movie by ID, including its rating, genres, and cast, returning None if no movie has that ID. */
+  def findById(movieId: String): Option[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Finds the rating of a movie (may not exist). TODO (Phase 4): SELECT * FROM ratings WHERE
-    * movieId = ?
-    */
-  def findRating(movieId: String): Option[Ratings] = ???
+  /** Counts how many movies are tagged with a given genre. */
+  def countByGenre(genreId: Int): Int =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Finds all genres of a movie. TODO (Phase 4): SELECT g.* FROM genres g JOIN genres_in_movies gm
-    * ON g.id = gm.genreId WHERE gm.movieId = ?
-    */
-  def findGenres(movieId: String): Seq[Genres] = ???
+  /** Returns full detail for every movie tagged with a given genre. */
+  def findByGenre(genreId: Int): List[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Finds all stars of a movie. TODO (Phase 4): SELECT s.* FROM stars s JOIN stars_in_movies sm ON
-    * s.id = sm.starId WHERE sm.movieId = ?
+  /** Returns a paginated, sorted page of movies tagged with a given genre. Genres and stars for the whole page are
+    * batched into a fixed number of queries regardless of page size, rather than queried once per movie.
     */
-  def findStars(movieId: String): Seq[Stars] = ???
+  def findByGenreOptimized(
+    genreId: Int,
+    page: Int = 1,
+    pageSize: Int = 12,
+    sortBy: String = "title",
+    sortOrder: String = "asc"
+  ): List[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Advanced search (title, year, director, star name combined with AND), one page of results.
-    * TODO (Phase 4): SELECT m.* FROM movies m ... WHERE title ILIKE ? AND year = ? AND director
-    * ILIKE ? AND star name ILIKE ? ORDER BY sortBy order LIMIT ? OFFSET ?
+  /** Returns full detail for every movie whose title starts with a given letter/prefix. */
+  def findByTitle(letter: String): List[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
+
+  /** Counts how many movies have a title starting with a given letter/prefix. */
+  def countByTitle(letter: String): Int =
+    throw new NotImplementedError("not implemented yet")
+
+  /** Returns a paginated, sorted page of movies whose title starts with a given letter/prefix, batched the same way as
+    * findByGenreOptimized.
+    */
+  def findByTitleOptimized(
+    letter: String,
+    page: Int = 1,
+    pageSize: Int = 12,
+    sortBy: String = "title",
+    sortOrder: String = "asc"
+  ): List[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
+
+  /** Returns a paginated, sorted page of movies matching any combination of title/year/director/star filters. Any
+    * filter left empty/None is ignored.
     */
   def search(
-      title: Option[String],
-      year: Option[Int],
-      director: Option[String],
-      star: Option[String],
-      sortBy: String,
-      order: String,
-      page: Int,
-      limit: Int
-  ): Seq[Movies] = ???
+    title: String,
+    year: Option[Int],
+    director: String,
+    star: String,
+    page: Int = 1,
+    pageSize: Int = 12,
+    sortBy: String = "title",
+    sortOrder: String = "asc"
+  ): List[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Full-text search on title, every word as a prefix, one page of results. TODO (Phase 4): SELECT
-    * * FROM movies WHERE to_tsvector('simple', title) @@ to_tsquery('simple', 'good:* & u:*') ORDER
-    * BY sortBy order LIMIT ? OFFSET ?
-    */
-  def fulltextSearch(q: String, sortBy: String, order: String, page: Int, limit: Int): Seq[Movies] =
-    ???
+  /** Counts how many movies match the same filters as search, ignoring pagination. */
+  def countSearch(title: String, year: Option[Int], director: String, star: String): Int =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Autocomplete suggestions with the same full-text matching as fulltextSearch. TODO (Phase 4):
-    * same query as fulltextSearch with LIMIT maxResults
-    */
-  def autocomplete(q: String, maxResults: Int): Seq[Movies] = ???
+  /** Returns a paginated page of movies whose title matches a full-text search query. */
+  def fullTextSearch(query: String, page: Int = 1, pageSize: Int = 12): List[MovieDetail] =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Movie list for browsing (by genre or first character), one page of results.
-    *
-    * TODO (Phase 4): filter by genre or title prefix, ORDER BY sortBy order, LIMIT ? OFFSET ?
-    */
-  def browse(
-      genreId: Option[Int],
-      startsWith: Option[String],
-      sortBy: String,
-      order: String,
-      page: Int,
-      limit: Int
-  ): Seq[Movies] = ???
+  /** Counts how many movies match a full-text search query. */
+  def countFullTextSearch(query: String): Int =
+    throw new NotImplementedError("not implemented yet")
 
-  /** Adds a movie with one star and one genre (dashboard) through the add_movie stored procedure.
-    * Returns (movieId, starId, genreId, messages), or None if the movie already exists. TODO (Phase
-    * 4): CALL add_movie(title, year, director, starName, genreName)
-    */
-  def addMovie(
-      title: String,
-      year: Int,
-      director: String,
-      starName: String,
-      genreName: String
-  ): Option[(String, String, Int, Seq[String])] = ???
+  /** Returns up to 10 (id, title) pairs for movies matching a full-text search query, for autocomplete suggestions. */
+  def autocomplete(query: String): List[(String, String)] =
+    throw new NotImplementedError("not implemented yet")
 }
