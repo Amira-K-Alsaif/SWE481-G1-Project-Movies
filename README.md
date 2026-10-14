@@ -194,3 +194,72 @@ To only check without changing files (same as CI): `npm run format:check` and `s
 ## Recommended Editor Setup
 
 In VS Code, install the **Scala (Metals)** extension and click **Import build** when prompted. It reads `build.sbt`, so jOOQ and the generated classes are recognized.
+
+
+## Phase 3: Tests
+
+Phase 3 contains only the tests. The controllers and models are still the instructor's skeleton, so **most tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass. The tests run on every pull request to `main` and `development` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
+
+### Test types
+
+| Type | Tool | What it covers | Files |
+|---|---|---|---|
+| Backend unit (controller) | ScalaTest + Play, in-memory fake models | Status code, JSON shape, defaults (page 1, 12 per page, sort by title) and parameter passing of the 8 Movies endpoints | [`backend/test/unit/controllers/MovieControllerSpec.scala`](backend/test/unit/controllers/MovieControllerSpec.scala) |
+| Backend unit (model) | ScalaTest + jOOQ `MockConnection` | `MovieModel`, `StarModel`, `GenreModel` on an empty database: no movie/star found, empty lists | [`backend/test/unit/models/MovieModelsEmptyDatabaseSpec.scala`](backend/test/unit/models/MovieModelsEmptyDatabaseSpec.scala) |
+| Backend integration (models) | ScalaTest + real PostgreSQL | `MovieModel`, `StarModel`, `GenreModel` used directly: counts, paging, sorting, search, full-text, autocomplete, with the real IMDb data | [`backend/test/integration/MovieModelsDatabaseSpec.scala`](backend/test/integration/MovieModelsDatabaseSpec.scala) |
+| Backend integration (API) | ScalaTest + running app + real PostgreSQL | All 8 Movies endpoints end to end with the real IMDb data (9052 movies, 23 genres, ...) | [`backend/test/integration/MovieApiIntegrationSpec.scala`](backend/test/integration/MovieApiIntegrationSpec.scala) |
+| Stress | ScalaTest + running app + real PostgreSQL | Concurrent requests (see below) | [`backend/test/stress/MovieApiStressSpec.scala`](backend/test/stress/MovieApiStressSpec.scala) |
+| Robustness | ScalaTest + app with a broken database | The database fails (see below) | [`backend/test/robustness/MovieApiDatabaseFailureSpec.scala`](backend/test/robustness/MovieApiDatabaseFailureSpec.scala) |
+| Frontend unit (service) | Jasmine + Karma, `HttpTestingController` | Every `MovieService` call: URL, method, query string, body, error propagation | [`frontend/src/app/services/movie.service.spec.ts`](frontend/src/app/services/movie.service.spec.ts) |
+| Frontend unit (components) | Jasmine + Karma | Movie list (loading, genre/letter/full-text/advanced search, sorting, paging), movie detail, star detail | [`movie-list`](frontend/src/app/pages/movie-list/movie-list.component.spec.ts), [`movie-detail`](frontend/src/app/pages/movie-detail/movie-detail.component.spec.ts), [`star-detail`](frontend/src/app/pages/star-detail/star-detail.component.spec.ts) |
+| End to end | Playwright (frontend + backend + database) | A user browsing genres, paging, sorting, opening a movie and a star | [`frontend/e2e/movies.spec.ts`](frontend/e2e/movies.spec.ts) |
+| End to end (search) | Playwright | A user searching from the home page: advanced form, full-text search, autocomplete | [`frontend/e2e/search.spec.ts`](frontend/e2e/search.spec.ts) |
+
+Shared helpers: `backend/test/support/` (fake models, test data, request helper) and `frontend/src/testing/movie-fixtures.ts`.
+
+### Stress scenarios
+
+File: `backend/test/stress/MovieApiStressSpec.scala`
+
+1. 200 simultaneous requests for the same movie: all answer 200 with the right movie, in under 30 seconds.
+2. 100 simultaneous requests for 100 different pages of one genre.
+3. Two features at the same time: 100 searches and 100 autocomplete requests together, answers must not be mixed.
+4. All 8 Movies endpoints together, 25 rounds (200 requests).
+
+### Robustness scenarios
+
+File: `backend/test/robustness/MovieApiDatabaseFailureSpec.scala`
+
+The application is started with a database that throws an `SQLException` on every query (as if PostgreSQL were down).
+
+1. Every Movies endpoint answers `500` and does not hang.
+2. 50 simultaneous requests while the database is down all answer `500`.
+3. Requests that need no database still work (`fulltext` without `q` answers `400`, `autocomplete` with a short query answers `[]`).
+
+### Running the tests
+
+Backend (needs the database loaded and `backend/.env` filled in, see above), from `backend/`:
+
+```bash
+sbt test
+```
+
+Frontend, from `frontend/`:
+
+```bash
+npm test -- --watch=false --browsers=ChromeHeadlessCI   # unit tests
+npx playwright install chromium                          # once
+npx playwright test                                      # end to end (backend must be running)
+```
+
+### Continuous integration
+
+[`tests.yml`](.github/workflows/tests.yml) runs on every pull request to `main` and `development`:
+
+| Job | Runs |
+|---|---|
+| `backend` | PostgreSQL service, loads `DB/*.sql`, then `sbt test` (unit, integration, stress, robustness) |
+| `frontend-unit` | Karma/Jasmine unit tests |
+| `e2e` | PostgreSQL + backend + Playwright |
+
+In Phase 3 these jobs are expected to be red. In Phase 4 they must be green.
