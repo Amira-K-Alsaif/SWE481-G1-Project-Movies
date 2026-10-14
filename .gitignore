@@ -27,3 +27,6 @@ target/
 # Environment files
 *.env
 !config/config.example.env
+
+# Angular cache
+.angular/
