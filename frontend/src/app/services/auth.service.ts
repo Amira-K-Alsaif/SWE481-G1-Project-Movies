@@ -1,32 +1,32 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
-import { Customer, Employee, LoginRequest } from '../models/auth.model';
+import { Injectable, inject } from "@angular/core";
+import { HttpClient } from "@angular/common/http";
+import { Observable } from "rxjs";
+import { environment } from "../../environments/environment";
+import { AuthUser } from "../models/models";
 
-/** Calls the login / logout endpoints of the backend */
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class AuthService {
   private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/v1`;
+  private baseUrl = environment.backendBaseUrl;
 
-  /** POST /api/v1/auth/login: customer login */
-  login(body: LoginRequest): Observable<Customer> {
-    return this.http.post<Customer>(`${this.baseUrl}/auth/login`, body);
+  /** Logs a user in with the given email and password. */
+  login(email: string, password: string): Observable<AuthUser> {
+    return this.http.post<AuthUser>(`${this.baseUrl}/api/v1/user/login`, {
+      email,
+      password,
+    });
   }
 
-  /** POST /api/v1/auth/logout: customer logout (204, no body) */
-  logout(): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/auth/logout`, null);
+  /** Logs the current user out. */
+  logout(): Observable<{ success: boolean; message: string }> {
+    return this.http.post<{ success: boolean; message: string }>(
+      `${this.baseUrl}/api/v1/user/logout`,
+      {},
+    );
   }
 
-  /** POST /api/v1/dashboard/auth/login: employee login for the dashboard */
-  employeeLogin(body: LoginRequest): Observable<Employee> {
-    return this.http.post<Employee>(`${this.baseUrl}/dashboard/auth/login`, body);
-  }
-
-  /** POST /api/v1/dashboard/auth/logout: employee logout (204, no body) */
-  employeeLogout(): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/dashboard/auth/logout`, null);
+  /** Checks whether the user is authenticated. The backend responds 401 if not. */
+  authenticate(): Observable<AuthUser> {
+    return this.http.get<AuthUser>(`${this.baseUrl}/api/v1/user/authenticate`);
   }
 }

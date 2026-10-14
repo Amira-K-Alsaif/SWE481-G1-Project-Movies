@@ -1,33 +1,80 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
-import {
-  AddMovieRequest,
-  AddStarRequest,
-  NewMovie,
-  NewStar,
-  TableMetadata,
-} from '../models/dashboard.model';
+import { Injectable, inject } from "@angular/core";
+import { HttpClient } from "@angular/common/http";
+import { Observable } from "rxjs";
+import { environment } from "../../environments/environment";
+import { Employee, ImportResult, TableMetadata } from "../models/models";
 
-/** Calls the employee dashboard endpoints of the backend */
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class DashboardService {
   private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/v1`;
+  private baseUrl = environment.backendBaseUrl;
 
-  /** GET /api/v1/dashboard/metadata: show database metadata */
-  metadata(): Observable<TableMetadata[]> {
-    return this.http.get<TableMetadata[]>(`${this.baseUrl}/dashboard/metadata`);
+  /** Logs an employee in with the given email and password. */
+  login(email: string, password: string): Observable<Employee> {
+    return this.http.post<Employee>(`${this.baseUrl}/api/v1/dashboard/login`, {
+      email,
+      password,
+    });
   }
 
-  /** POST /api/v1/dashboard/stars: add new star */
-  addStar(star: AddStarRequest): Observable<NewStar> {
-    return this.http.post<NewStar>(`${this.baseUrl}/dashboard/stars`, star);
+  /** Logs the current employee out. */
+  logout(): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(
+      `${this.baseUrl}/api/v1/dashboard/logout`,
+      {},
+    );
   }
 
-  /** POST /api/v1/dashboard/movies: add new movie with one star and one genre */
-  addMovie(movie: AddMovieRequest): Observable<NewMovie> {
-    return this.http.post<NewMovie>(`${this.baseUrl}/dashboard/movies`, movie);
+  /** Checks whether the employee is authenticated. The backend responds 401 if not. */
+  authenticate(): Observable<Employee> {
+    return this.http.get<Employee>(
+      `${this.baseUrl}/api/v1/dashboard/authenticate`,
+    );
+  }
+
+  /** Inserts a new star, with an optional birth year. */
+  insertStar(
+    name: string,
+    birthYear?: number,
+  ): Observable<{ success: boolean; id: string; message: string }> {
+    return this.http.post<{ success: boolean; id: string; message: string }>(
+      `${this.baseUrl}/api/v1/dashboard/star`,
+      { name, birthYear },
+    );
+  }
+
+  /** Fetches the metadata (tables and their columns) of the database. */
+  getMetadata(): Observable<TableMetadata[]> {
+    return this.http.get<TableMetadata[]>(
+      `${this.baseUrl}/api/v1/dashboard/metadata`,
+    );
+  }
+
+  /** Adds a new movie along with its star and genre. */
+  addMovie(movie: {
+    title: string;
+    year: number;
+    director: string;
+    starName: string;
+    genreName: string;
+  }): Observable<{ success: boolean; id: string; message: string }> {
+    return this.http.post<{ success: boolean; id: string; message: string }>(
+      `${this.baseUrl}/api/v1/dashboard/movie`,
+      movie,
+    );
+  }
+
+  /** Uploads the three XML files (mains, actors, casts) to be imported. */
+  importXml(mains: File, actors: File, casts: File): Observable<ImportResult> {
+    const formData = new FormData();
+    formData.append("mains", mains);
+    formData.append("actors", actors);
+    formData.append("casts", casts);
+
+    // no Content-Type header — browser sets it with boundary
+    return this.http.post<ImportResult>(
+      `${this.baseUrl}/api/v1/dashboard/import`,
+      formData,
+    );
   }
 }
