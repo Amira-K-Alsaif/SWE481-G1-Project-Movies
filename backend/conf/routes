@@ -1,46 +1,33 @@
-# Routes
-# This file defines all application routes (Higher priority routes first)
-# https://www.playframework.com/documentation/latest/ScalaRouting
-# ~~~~
+GET     /                                  controllers.HomeController.index
+GET     /api                               controllers.HomeController.index
 
+#User-related API
+POST    /api/v1/user/login                 controllers.UserController.login()
+POST    /api/v1/user/logout                controllers.UserController.logout()
+GET     /api/v1/user/authenticate          controllers.UserController.authenticate()
 
-# for test conaction
-GET     /health     controllers.HealthController.health
+#Movies-related API
+POST   /api/v1/movie/search               controllers.MovieController.search()
+GET    /api/v1/movie/movie/:movieID       controllers.MovieController.movieDetail(movieID: String)
+GET    /api/v1/movie/genres               controllers.MovieController.getGenres()
+GET    /api/v1/movie/genre/:genre         controllers.MovieController.moviesByGenre(genre: String)
+GET    /api/v1/movie/title/:title         controllers.MovieController.moviesByTitle(title: String)
+GET    /api/v1/movie/star/:starID         controllers.MovieController.starDetail(starID: String)
+GET     /api/v1/movie/fulltext             controllers.MovieController.fullTextSearch()
+GET     /api/v1/movie/autocomplete         controllers.MovieController.autocomplete()
 
-# ---------------------------------------------------------------
-# for search (keep above /api/v1/movies/:id)
-GET     /api/v1/movies/search             controllers.MovieController.search(title: Option[String], year: Option[Int], director: Option[String], star: Option[String], sortBy: Option[String], order: Option[String], page: Option[Int], limit: Option[Int])
-GET     /api/v1/movies/fulltext-search    controllers.MovieController.fulltextSearch(q: String, sortBy: Option[String], order: Option[String], page: Option[Int], limit: Option[Int])
-GET     /api/v1/movies/autocomplete       controllers.MovieController.autocomplete(q: String)
+#Cart-related API
+GET     /api/v1/cart                        controllers.CartController.view()
+POST    /api/v1/cart                        controllers.CartController.add()
+POST    /api/v1/cart/checkout               controllers.CartController.checkout()
+DELETE  /api/v1/cart/:movieID               controllers.CartController.delete(movieID: String)
+DELETE  /api/v1/cart                        controllers.CartController.clear()
 
-GET     /api/v1/genres                    controllers.GenreController.list
-GET     /api/v1/movies                    controllers.MovieController.list(genreId: Option[Int], startsWith: Option[String], sortBy: Option[String], order: Option[String], page: Option[Int], limit: Option[Int])
-POST    /api/v1/dashboard/imports         controllers.ImportController.start
-GET     /api/v1/dashboard/imports/:importId    controllers.ImportController.status(importId: String)
-
-# for customer login / logout
-POST    /api/v1/auth/login                controllers.AuthController.login
-POST    /api/v1/auth/logout               controllers.AuthController.logout
-
-# for employee dashboard login / logout
-POST    /api/v1/dashboard/auth/login      controllers.AuthController.employeeLogin
-POST    /api/v1/dashboard/auth/logout     controllers.AuthController.employeeLogout
-
-# for employee dashboard
-GET     /api/v1/dashboard/metadata        controllers.DashboardController.metadata
-POST    /api/v1/dashboard/stars           controllers.DashboardController.addStar
-POST    /api/v1/dashboard/movies          controllers.DashboardController.addMovie
-
-# for shopping cart
-GET     /api/v1/cart                      controllers.CartController.get
-POST    /api/v1/cart/items                controllers.CartController.addItem
-PUT     /api/v1/cart/items/:movieId       controllers.CartController.updateItem(movieId: String)
-DELETE  /api/v1/cart/items/:movieId       controllers.CartController.removeItem(movieId: String)
-
-# for checkout
-POST    /api/v1/checkout                  controllers.CheckoutController.placeOrder
-# ---------------------------------------------------------------
-# for single movie page
-GET     /api/v1/movies/:id      controllers.MovieController.getById(id: String)
-# for single star page
-GET     /api/v1/stars/:id       controllers.StarController.getById(id: String)
+# Dashboard API
+POST    /api/v1/dashboard/login            controllers.DashboardController.login()
+POST    /api/v1/dashboard/logout           controllers.DashboardController.logout()
+GET     /api/v1/dashboard/authenticate     controllers.DashboardController.authenticate()
+POST    /api/v1/dashboard/star             controllers.DashboardController.insertStar()
+GET     /api/v1/dashboard/metadata         controllers.DashboardController.getMetadata()
+POST    /api/v1/dashboard/movie           controllers.DashboardController.addMovie()
+POST    /api/v1/dashboard/import          controllers.DashboardController.importXml()

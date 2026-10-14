@@ -1,32 +1,50 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
-import { Cart } from '../models/cart.model';
+import { Injectable, inject } from "@angular/core";
+import { HttpClient } from "@angular/common/http";
+import { Observable } from "rxjs";
+import { environment } from "../../environments/environment";
+import { CartItem } from "../models/models";
 
-/** Calls the shopping cart endpoints of the backend */
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class CartService {
   private http = inject(HttpClient);
-  private baseUrl = `${environment.apiUrl}/api/v1`;
+  private baseUrl = environment.backendBaseUrl;
 
-  /** GET /api/v1/cart: view shopping cart */
-  get(): Observable<Cart> {
-    return this.http.get<Cart>(`${this.baseUrl}/cart`);
+  /** Fetches the contents of the cart. */
+  getCart(): Observable<{ cart: CartItem[] }> {
+    return this.http.get<{ cart: CartItem[] }>(`${this.baseUrl}/api/v1/cart`);
   }
 
-  /** POST /api/v1/cart/items: add to shopping cart */
-  addItem(movieId: string, quantity: number): Observable<Cart> {
-    return this.http.post<Cart>(`${this.baseUrl}/cart/items`, { movieId, quantity });
+  /** Adds a movie to the cart. */
+  addToCart(movieId: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/api/v1/cart`, {
+      movieId,
+    });
   }
 
-  /** PUT /api/v1/cart/items/:movieId: increase or decrease movie quantity */
-  updateItem(movieId: string, quantity: number): Observable<Cart> {
-    return this.http.put<Cart>(`${this.baseUrl}/cart/items/${movieId}`, { quantity });
+  /** Removes a movie from the cart. */
+  removeItem(movieId: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(
+      `${this.baseUrl}/api/v1/cart/${movieId}`,
+    );
   }
 
-  /** DELETE /api/v1/cart/items/:movieId: remove movie from cart */
-  removeItem(movieId: string): Observable<Cart> {
-    return this.http.delete<Cart>(`${this.baseUrl}/cart/items/${movieId}`);
+  /** Removes all items from the cart. */
+  clearCart(): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.baseUrl}/api/v1/cart`);
+  }
+
+  /** Checks out the given movies using the given payment information. */
+  checkout(payment: {
+    customerId: number;
+    firstName: string;
+    lastName: string;
+    cardNumber: string;
+    expiration: string;
+    items: string[];
+  }): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `${this.baseUrl}/api/v1/cart/checkout`,
+      payment,
+    );
   }
 }

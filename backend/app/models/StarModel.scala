@@ -1,24 +1,23 @@
 package models
 
-import javax.inject._
+import javax.inject.{Inject, Singleton}
 import org.jooq.DSLContext
-import generated.tables.pojos._
 
-/** Database access for stars (jOOQ). */
+/** A single movie a star appeared in, as listed within their filmography. */
+case class MovieSummary(id: String, title: String)
+
+/** A star's full detail, including their complete filmography. */
+case class StarDetail(
+  id: String,
+  name: String,
+  birthYear: Option[Int],
+  movies: List[MovieSummary]
+)
+
 @Singleton
 class StarModel @Inject() (dsl: DSLContext) {
 
-  /** Finds one star by its id. TODO (Phase 4): SELECT * FROM stars WHERE id = ?
-    */
-  def findById(id: String): Option[Stars] = ???
-
-  /** Finds all movies the star acted in. TODO (Phase 4): SELECT m.* FROM movies m JOIN
-    * stars_in_movies sm ON m.id = sm.movieId WHERE sm.starId = ?
-    */
-  def findMovies(starId: String): Seq[Movies] = ???
-
-  /** Inserts a new star (dashboard) and returns the generated id. TODO (Phase 4): generate the next
-    * star id, then INSERT INTO stars (id, name, birthYear) VALUES (?, ?, ?)
-    */
-  def insert(name: String, birthYear: Option[Int]): String = ???
+  /** Looks up a star by ID, including their full filmography, returning None if no star has that ID. */
+  def findById(starId: String): Option[StarDetail] =
+    throw new NotImplementedError("not implemented yet")
 }

@@ -1,5 +1,5 @@
-name := """backend"""
-organization := "com.swe381"
+name         := """backend"""
+organization := "ksu.edu.sa"
 
 version := "1.0-SNAPSHOT"
 
@@ -8,54 +8,62 @@ lazy val root = (project in file(".")).enablePlugins(PlayScala)
 scalaVersion := "2.13.18"
 
 libraryDependencies += guice
-libraryDependencies += jdbc
-libraryDependencies += "org.postgresql" % "postgresql" % "42.7.13"
-libraryDependencies += "org.jooq" % "jooq" % "3.19.15" // must match jooq-codegen in project/build.sbt
 libraryDependencies += "org.scalatestplus.play" %% "scalatestplus-play" % "7.0.2" % Test
+libraryDependencies ++= Seq(
+  "org.jooq"       % "jooq"         % "3.16.23",
+  "org.jooq"       % "jooq-codegen" % "3.16.23",
+  "org.jooq"       % "jooq-meta"    % "3.16.23",
+  "org.postgresql" % "postgresql"   % "42.7.3"
+)
 
-// Adds additional packages into Twirl
-//TwirlKeys.templateImports += "com.swe381.controllers._"
+libraryDependencies += jdbc
 
-// Adds additional packages into conf/routes
-// play.sbt.routes.RoutesKeys.routesImport += "com.swe381.binders._"
+lazy val jooqCodegen = taskKey[Unit]("Run jOOQ codegen")
 
-// jOOQ code generation: reads the PostgreSQL schema and generates
-// Tables, Records and POJOs (Scala case classes) into app/generated.
-// Run after changing DB/database-schema.sql:  sbt jooqGenerate
-lazy val jooqGenerate = taskKey[Unit]("Generate jOOQ classes and POJOs from the database schema")
+jooqCodegen := {
+  val cp   = (Compile / dependencyClasspath).value.files
+  val base = baseDirectory.value.getAbsolutePath
+  val loader = new java.net.URLClassLoader(
+    cp.map(_.toURI.toURL).toArray,
+    ClassLoader.getSystemClassLoader
+  )
 
-jooqGenerate := {
-  import org.jooq.meta.jaxb._
+  val appConf = com.typesafe.config.ConfigFactory
+    .parseFile(new java.io.File(s"$base/conf/application.conf"))
+    .resolve()
 
-  val config = new Configuration()
-    .withJdbc(
-      new Jdbc()
-        .withDriver("org.postgresql.Driver")
-        .withUrl(sys.env("DB_URL"))
-        .withUser(sys.env("DB_USER"))
-        .withPassword(sys.env("DB_PASSWORD"))
-    )
-    .withGenerator(
-      new Generator()
-        .withName("org.jooq.codegen.ScalaGenerator")
-        .withDatabase(
-          new Database()
-            .withName("org.jooq.meta.postgres.PostgresDatabase")
-            .withInputSchema("public")
-        )
-        .withGenerate(
-          new Generate()
-            .withPojos(true)
-            .withPojosAsScalaCaseClasses(true)
-            .withRecords(true)
-            .withDaos(false)
-        )
-        .withTarget(
-          new Target()
-            .withPackageName("generated")
-            .withDirectory((baseDirectory.value / "app").getAbsolutePath)
-        )
-    )
+  def confOrDefault(path: String, default: String): String =
+    if (appConf.hasPath(path)) appConf.getString(path) else default
 
-  org.jooq.codegen.GenerationTool.generate(config)
+  val dbUrl      = confOrDefault("db.default.url", "jdbc:postgresql://localhost:5432/moviedb")
+  val dbUser     = confOrDefault("db.default.username", "postgres")
+  val dbPassword = confOrDefault("db.default.password", "postgres")
+
+  val xml = s"""
+    <configuration>
+      <jdbc>
+        <driver>org.postgresql.Driver</driver>
+        <url>$dbUrl</url>
+        <user>$dbUser</user>
+        <password>$dbPassword</password>
+      </jdbc>
+      <generator>
+        <generate>
+          <pojos>true</pojos>
+        </generate>
+        <database>
+          <name>org.jooq.meta.postgres.PostgresDatabase</name>
+          <inputSchema>public</inputSchema>
+          <includes>.*</includes>
+        </database>
+        <target>
+          <packageName>models.generated</packageName>
+          <directory>$base/app</directory>
+        </target>
+      </generator>
+    </configuration>
+  """
+  val genClass = loader.loadClass("org.jooq.codegen.GenerationTool")
+  val method   = genClass.getMethod("generate", classOf[String])
+  method.invoke(null, xml)
 }
