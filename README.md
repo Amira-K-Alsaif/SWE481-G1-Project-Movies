@@ -194,3 +194,56 @@ To only check without changing files (same as CI): `npm run format:check` and `s
 ## Recommended Editor Setup
 
 In VS Code, install the **Scala (Metals)** extension and click **Import build** when prompted. It reads `build.sbt`, so jOOQ and the generated classes are recognized.
+
+## Phase 3: Cart tests
+
+These tests follow the instructor's API (`GET/POST /api/v1/cart`, `POST /api/v1/cart/checkout`, `DELETE /api/v1/cart/:movieID`, `DELETE /api/v1/cart`, plus `GET /` and `GET /api`). The Cart is not implemented yet (the API answers `501 Not Implemented`), so the Cart tests **fail on purpose** until Phase 4. The two `HomeController` tests and the `CartService` tests already pass because that code exists.
+
+The Cart tests use a mocked database (jOOQ `MockConnection`), so they need no PostgreSQL and no secrets.
+
+### Cart test types
+
+| Type | Tool | What it covers | Files |
+|---|---|---|---|
+| Backend unit (controller) | ScalaTest + Play, stubbed `CartModel` | Status code and JSON of the 5 Cart endpoints (view, add, delete, clear, checkout with a valid and an invalid card) | [`backend/test/controllers/CartControllerSpec.scala`](backend/test/controllers/CartControllerSpec.scala) |
+| Backend unit (home) | ScalaTest + Play | `GET /` and `GET /api` answer 200 with the list of endpoints | [`backend/test/controllers/HomeControllerSpec.scala`](backend/test/controllers/HomeControllerSpec.scala) |
+| Backend integration | ScalaTest + Play + jOOQ `MockConnection` | Route, controller, model and jOOQ together: checkout with an unknown card answers 400 `Invalid payment information` | [`backend/test/integration/CartCheckoutIntegrationSpec.scala`](backend/test/integration/CartCheckoutIntegrationSpec.scala) |
+| Stress | ScalaTest + Play | Concurrent Cart requests (see below) | [`backend/test/stress/CartStressSpec.scala`](backend/test/stress/CartStressSpec.scala) |
+| Robustness | ScalaTest + app with a broken database | Checkout while the database fails (see below) | [`backend/test/robustness/CartDatabaseDownSpec.scala`](backend/test/robustness/CartDatabaseDownSpec.scala) |
+| Frontend unit (service) | Jasmine + Karma, `HttpTestingController` | Every `CartService` call: URL, method and body | [`frontend/src/app/services/cart.service.spec.ts`](frontend/src/app/services/cart.service.spec.ts) |
+| Frontend unit (components) | Jasmine + Karma | `CartComponent` (load, show, remove, clear, go to checkout) and `CheckoutComponent` (sends the payment) | [`cart`](frontend/src/app/pages/cart/cart.component.spec.ts), [`checkout`](frontend/src/app/pages/checkout/checkout.component.spec.ts) |
+| End to end | Playwright (backend mocked with `page.route`) | A user views the cart, removes a movie, clears the cart, and sees the error after checking out with a wrong card | [`frontend/e2e/cart.e2e.spec.ts`](frontend/e2e/cart.e2e.spec.ts) |
+
+Shared helper: `backend/test/support/TestApp.scala` (builds a Play app whose database is mocked, either empty or failing).
+
+### Cart stress scenarios
+
+File: `backend/test/stress/CartStressSpec.scala`
+
+1. 200 simultaneous views of the cart: all answer 200.
+2. 200 simultaneous adds of a movie: all answer 200.
+3. Four features at the same time (add, view, remove, clear), 200 rounds (800 requests): all answer 200.
+
+### Cart robustness scenarios
+
+File: `backend/test/robustness/CartDatabaseDownSpec.scala`
+
+The application is started with a database that throws an `SQLException` on every query (as if PostgreSQL were down). A checkout request must answer `500` (Internal Server Error) and not a success.
+
+### Running the Cart tests
+
+Backend, from `backend/` (needs `backend/.env`, copied from `.env.example`):
+
+```bash
+sbt "testOnly controllers.* integration.CartCheckoutIntegrationSpec stress.CartStressSpec robustness.CartDatabaseDownSpec"
+```
+
+Frontend, from `frontend/`:
+
+```bash
+npm test -- --watch=false --browsers=ChromeHeadless   # unit tests
+npx playwright install chromium                        # once
+npx playwright test e2e/cart.e2e.spec.ts               # end to end
+```
+
+In Phase 3 these tests are expected to be red. In Phase 4, once the Cart is implemented, the same tests must pass.
