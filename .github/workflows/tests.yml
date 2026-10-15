@@ -1,0 +1,116 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main, development]
+
+env:
+  DB_DRIVER: org.postgresql.Driver
+  DB_URL: jdbc:postgresql://localhost:5432/moviedb
+  DB_USER: postgres
+  DB_PASSWORD: postgres
+
+jobs:
+  backend:
+    name: Backend (unit, integration, stress, robustness)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: moviedb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load the database
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/database-schema.sql
+          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/data-loading.sql
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - name: sbt test
+        working-directory: backend
+        run: sbt test
+
+  frontend-unit:
+    name: Frontend unit tests (Karma)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false --browsers=ChromeHeadlessCI
+
+  e2e:
+    name: End-to-end tests (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: moviedb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load the database
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/database-schema.sql
+          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/data-loading.sql
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the backend
+        working-directory: backend
+        run: |
+          nohup sbt run > ../backend.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -s http://localhost:9000/api/v1/movie/genres > /dev/null && exit 0
+            sleep 5
+          done
+          echo "Backend did not start"; cat ../backend.log; exit 1
+      - name: Install the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run Playwright
+        working-directory: frontend
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
