@@ -1,6 +1,10 @@
 package stress
 
+import java.sql.{Connection, DriverManager}
 import org.apache.pekko.stream.Materializer
+import org.jooq.SQLDialect
+import org.jooq.impl.DSL
+import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerTest
 import play.api.Application
@@ -12,11 +16,23 @@ import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
 import support.TestApp
 
-/** Stress: many Cart requests at the same time, and several Cart features running together. */
-class CartStressSpec extends PlaySpec with GuiceOneAppPerTest {
+/** Stress: many Cart requests at the same time, and several Cart features running together, on the real PostgreSQL
+  * database.
+  */
+class CartStressSpec extends PlaySpec with GuiceOneAppPerTest with BeforeAndAfterAll {
   implicit def mat: Materializer = app.materializer
 
-  override def fakeApplication(): Application = TestApp.build(TestApp.emptyDsl)
+  private var connection: Connection = _
+
+  override def beforeAll(): Unit = {
+    val env = sys.env
+    connection = DriverManager.getConnection(env("DB_URL"), env("DB_USER"), env("DB_PASSWORD"))
+  }
+
+  override def afterAll(): Unit = if (connection != null) connection.close()
+
+  override def fakeApplication(): Application =
+    TestApp.build(DSL.using(connection, SQLDialect.POSTGRES))
 
   private val n = 200
 
@@ -45,9 +61,12 @@ class CartStressSpec extends PlaySpec with GuiceOneAppPerTest {
       statuses((1 to n).map(add)).count(_ == OK) mustBe n
     }
 
-    "answer add, view, remove and clear running at the same time with 200" in {
+    "answer add, view, remove and clear running at the same time with 200 in less than 30 seconds" in {
+      val start = System.nanoTime()
       val calls = (1 to n).flatMap(i => Seq(add(i), view(), remove(i), clear()))
-      statuses(calls).count(_ == OK) mustBe calls.size
+      val all   = statuses(calls)
+      all.count(_ == OK) mustBe calls.size
+      ((System.nanoTime() - start) / 1e9) must be < 30.0
     }
   }
 }
