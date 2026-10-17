@@ -405,7 +405,7 @@ Frontend robustness is in the component specs: when the backend answers 500 or c
 
 ### Running the User & Dashboard tests
 
-Environment variables (names only; put them in `backend/.env` locally, and they are set by the workflow in CI): `DB_DRIVER`, `DB_URL`, `DB_USER`, `DB_PASSWORD`. These are optional: `STRESS_USERS`, `STRESS_EMPLOYEES`, `STRESS_DUPLICATES`, `STRESS_IMPORT_MOVIES`, `STRESS_TARGET_MS`, `STRESS_TIMEOUT_S` for the backend, and `BACKEND_URL`, `FRONTEND_URL`, `PLAYWRIGHT_CHROMIUM_PATH` for the end-to-end tests.
+Environment variables (names only; put them in `backend/.env` locally, and they are set by the workflow in CI): `DB_DRIVER`, `DB_URL`, `DB_USER`, `DB_PASSWORD`. These are optional: `STRESS_USERS`, `STRESS_EMPLOYEES`, `STRESS_DUPLICATES`, `STRESS_IMPORT_MOVIES`, `STRESS_TARGET_MS`, `STRESS_TIMEOUT_S` for the backend, and `PLAYWRIGHT_CHROMIUM_PATH` for the end-to-end tests. The end-to-end tests read the backend URL from `frontend/src/environments/environment.ts`, the same place as the Angular app.
 
 Backend (needs the database loaded), from `backend/`:
 

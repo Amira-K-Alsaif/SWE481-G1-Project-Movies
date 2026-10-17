@@ -1,4 +1,5 @@
 import { expect, Page, test } from "@playwright/test";
+import { environment } from "../src/environments/environment";
 
 /**
  * End-to-end journeys of the customer login (User API, Phase 3). They need the
@@ -8,7 +9,7 @@ import { expect, Page, test } from "@playwright/test";
  * Until Phase 4 the backend answers 501, so the journeys fail on the first
  * step ("expected /home ...").
  */
-const BACKEND = process.env["BACKEND_URL"] ?? "http://localhost:9000";
+const BACKEND = environment.backendBaseUrl;
 
 async function login(page: Page, email: string, password: string) {
   await page.goto("/");
