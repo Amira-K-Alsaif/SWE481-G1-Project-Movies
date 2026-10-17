@@ -45,8 +45,8 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
   }
 
   /** Runs `test` with a browser logged in as the employee, then deletes the rows the test wrote. */
-  private def asEmployee[T](test: Browser => T): T = {
-    val b = new Browser(app)
+  private def asEmployee[T](test: ApiClient => T): T = {
+    val b = new ApiClient(app)
     try {
       loginAsEmployee(b)
       test(b)
@@ -70,48 +70,50 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
 
   "POST /api/v1/dashboard/login with the real database" must {
     "answer 200 with the employee of the employees table" in {
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       import b.mat
       Answer.json(loginAsEmployee(b)) mustBe Json.obj("email" -> "classta@email.edu", "fullname" -> "TA CS122B")
     }
 
     "answer 401 for a customer's email and password" in {
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       import b.mat
-      Answer.status(b.postJson(dashLogin, credentials("jbrown@ics185.edu", "keyboard"))) mustBe UNAUTHORIZED
+      Answer.status(b.requestJson(POST, dashLogin, credentials("jbrown@ics185.edu", "keyboard"))) mustBe UNAUTHORIZED
     }
 
     "treat SQL injection as data: no login, and the employees table is unchanged" in {
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       import b.mat
-      Answer.status(b.postJson(dashLogin, credentials("classta@email.edu' --", "x"))) mustBe UNAUTHORIZED
-      Answer.status(b.postJson(dashLogin, credentials("x'; DROP TABLE employees; --", "x"))) mustBe UNAUTHORIZED
+      Answer.status(b.requestJson(POST, dashLogin, credentials("classta@email.edu' --", "x"))) mustBe UNAUTHORIZED
+      Answer.status(
+        b.requestJson(POST, dashLogin, credentials("x'; DROP TABLE employees; --", "x"))
+      ) mustBe UNAUTHORIZED
       count("SELECT COUNT(*) FROM employees") mustBe 1
     }
   }
 
   "GET /api/v1/dashboard/authenticate and POST /api/v1/dashboard/logout with the real database" must {
     "follow the session: login -> authenticate 200 -> logout -> authenticate 401" in {
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       import b.mat
       loginAsEmployee(b)
-      Answer.status(b.get(dashAuthenticate)) mustBe OK
-      Answer.status(b.post(dashLogout)) mustBe OK
-      Answer.status(b.get(dashAuthenticate)) mustBe UNAUTHORIZED
+      Answer.status(b.request(GET, dashAuthenticate)) mustBe OK
+      Answer.status(b.request(POST, dashLogout)) mustBe OK
+      Answer.status(b.request(GET, dashAuthenticate)) mustBe UNAUTHORIZED
     }
 
     "refuse a customer session" in {
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       import b.mat
       loginAsCustomer(b)
-      Answer.status(b.get(dashAuthenticate)) mustBe UNAUTHORIZED
+      Answer.status(b.request(GET, dashAuthenticate)) mustBe UNAUTHORIZED
     }
   }
 
   "GET /api/v1/dashboard/metadata with the real database" must {
     "answer 200 with every table of the database and its columns and types" in asEmployee { b =>
       import b.mat
-      val result = b.get(dashMetadata)
+      val result = b.request(GET, dashMetadata)
       Answer.status(result) mustBe OK
       val byTable = Answer
         .json(result)
@@ -135,16 +137,16 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
     }
 
     "answer 401 without a session" in {
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       import b.mat
-      Answer.status(b.get(dashMetadata)) mustBe UNAUTHORIZED
+      Answer.status(b.request(GET, dashMetadata)) mustBe UNAUTHORIZED
     }
   }
 
   "POST /api/v1/dashboard/star with the real database" must {
     "insert a star with a birth year and return its id" in asEmployee { b =>
       import b.mat
-      val result = b.postJson(dashStar, Json.obj("name" -> "P3T Star One", "birthYear" -> 1990))
+      val result = b.requestJson(POST, dashStar, Json.obj("name" -> "P3T Star One", "birthYear" -> 1990))
       Answer.status(result) mustBe OK
       val id = (Answer.json(result) \ "id").as[String]
       count("SELECT COUNT(*) FROM stars WHERE id = ? AND name = 'P3T Star One' AND birthYear = 1990", id) mustBe 1
@@ -152,7 +154,7 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
 
     "insert a star without a birth year (birthYear is NULL)" in asEmployee { b =>
       import b.mat
-      val result = b.postJson(dashStar, Json.obj("name" -> "P3T Star Two"))
+      val result = b.requestJson(POST, dashStar, Json.obj("name" -> "P3T Star Two"))
       Answer.status(result) mustBe OK
       val id = (Answer.json(result) \ "id").as[String]
       count("SELECT COUNT(*) FROM stars WHERE id = ? AND birthYear IS NULL", id) mustBe 1
@@ -161,14 +163,16 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
     "give every new star a new id" in asEmployee { b =>
       import b.mat
       val ids =
-        (1 to 3).map(i => (Answer.json(b.postJson(dashStar, Json.obj("name" -> s"P3T Star $i"))) \ "id").as[String])
+        (1 to 3).map(i =>
+          (Answer.json(b.requestJson(POST, dashStar, Json.obj("name" -> s"P3T Star $i"))) \ "id").as[String]
+        )
       ids.distinct.size mustBe 3
     }
 
     "store an SQL-injection-like name as plain text" in asEmployee { b =>
       import b.mat
       val name = "P3T'); DROP TABLE stars; --"
-      Answer.status(b.postJson(dashStar, Json.obj("name" -> name))) mustBe OK
+      Answer.status(b.requestJson(POST, dashStar, Json.obj("name" -> name))) mustBe OK
       DashboardDb.tableExists(connection, "stars") mustBe true
       count("SELECT COUNT(*) FROM stars WHERE name = ?", name) mustBe 1
     }
@@ -176,7 +180,7 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
     "insert nothing for a missing name" in asEmployee { b =>
       import b.mat
       val before = count("SELECT COUNT(*) FROM stars")
-      Answer.status(b.postJson(dashStar, Json.obj("birthYear" -> 1990))) mustBe BAD_REQUEST
+      Answer.status(b.requestJson(POST, dashStar, Json.obj("birthYear" -> 1990))) mustBe BAD_REQUEST
       count("SELECT COUNT(*) FROM stars") mustBe before
     }
   }
@@ -192,7 +196,7 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
 
     "create the movie, a new star and a new genre, and link them" in asEmployee { b =>
       import b.mat
-      val result = b.postJson(dashMovie, movie("P3T Movie New", "P3T New Star", "P3T New Genre"))
+      val result = b.requestJson(POST, dashMovie, movie("P3T Movie New", "P3T New Star", "P3T New Genre"))
       Answer.status(result) mustBe OK
       val id = (Answer.json(result) \ "id").as[String]
       count("SELECT COUNT(*) FROM movies WHERE id = ? AND title = 'P3T Movie New' AND year = 2010", id) mustBe 1
@@ -212,7 +216,7 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
       import b.mat
       val stars  = count("SELECT COUNT(*) FROM stars WHERE name = 'Marlon Brando'")
       val genres = count("SELECT COUNT(*) FROM genres WHERE name = 'Drama'")
-      val result = b.postJson(dashMovie, movie("P3T Movie Existing", "Marlon Brando", "Drama"))
+      val result = b.requestJson(POST, dashMovie, movie("P3T Movie Existing", "Marlon Brando", "Drama"))
       Answer.status(result) mustBe OK
       val id = (Answer.json(result) \ "id").as[String]
       count("SELECT COUNT(*) FROM stars WHERE name = 'Marlon Brando'") mustBe stars
@@ -223,10 +227,10 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
 
     "make the new movie visible through the Movies API" in asEmployee { b =>
       import b.mat
-      val result = b.postJson(dashMovie, movie("P3T Movie Visible", "P3T Visible Star", "Drama"))
+      val result = b.requestJson(POST, dashMovie, movie("P3T Movie Visible", "P3T Visible Star", "Drama"))
       Answer.status(result) mustBe OK
       val id     = (Answer.json(result) \ "id").as[String]
-      val detail = b.get(s"/api/v1/movie/movie/$id")
+      val detail = b.request(GET, s"/api/v1/movie/movie/$id")
       withClue(s"the movie added from the dashboard must be found, got ${Answer.describe(detail)}: ") {
         Answer.status(detail) mustBe OK
         (Answer.json(detail) \ "title").as[String] mustBe "P3T Movie Visible"
@@ -235,8 +239,8 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
 
     "answer 409 for a movie that already exists and keep a single row" in asEmployee { b =>
       import b.mat
-      Answer.status(b.postJson(dashMovie, movie("P3T Movie Twice", "P3T Twice Star", "Drama"))) mustBe OK
-      val again = b.postJson(dashMovie, movie("P3T Movie Twice", "P3T Twice Star", "Drama"))
+      Answer.status(b.requestJson(POST, dashMovie, movie("P3T Movie Twice", "P3T Twice Star", "Drama"))) mustBe OK
+      val again = b.requestJson(POST, dashMovie, movie("P3T Movie Twice", "P3T Twice Star", "Drama"))
       Answer.status(again) mustBe CONFLICT
       Answer.json(again) mustBe Json.obj("error" -> "Movie already exists")
       count(
@@ -253,23 +257,27 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
         "starName"  -> "P3T Never Created",
         "genreName" -> "P3T Never Created"
       )
-      Answer.status(b.postJson(dashMovie, body)) mustBe CONFLICT
+      Answer.status(b.requestJson(POST, dashMovie, body)) mustBe CONFLICT
       count("SELECT COUNT(*) FROM movies WHERE title = 'Match Point'") mustBe 1
       count("SELECT COUNT(*) FROM stars WHERE name = 'P3T Never Created'") mustBe 0
     }
 
     "insert nothing for an invalid year or a missing field" in asEmployee { b =>
       import b.mat
-      Answer.status(b.postJson(dashMovie, movie("P3T Bad Year", "P3T S", "P3T G") ++ Json.obj("year" -> "abc"))) mustBe
+      Answer.status(
+        b.requestJson(POST, dashMovie, movie("P3T Bad Year", "P3T S", "P3T G") ++ Json.obj("year" -> "abc"))
+      ) mustBe
         BAD_REQUEST
-      Answer.status(b.postJson(dashMovie, movie("P3T No Director", "P3T S", "P3T G") - "director")) mustBe BAD_REQUEST
+      Answer.status(
+        b.requestJson(POST, dashMovie, movie("P3T No Director", "P3T S", "P3T G") - "director")
+      ) mustBe BAD_REQUEST
       count("SELECT COUNT(*) FROM movies WHERE title LIKE 'P3T%'") mustBe 0
       count("SELECT COUNT(*) FROM stars WHERE name LIKE 'P3T%'") mustBe 0
     }
   }
 
   "POST /api/v1/dashboard/import with the real database" must {
-    def upload(b: Browser) = b.send(FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validForm))
+    def upload(b: ApiClient) = b.send(FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validForm))
 
     "insert the movies, stars, genres and links of the files and answer the summary" in asEmployee { b =>
       import b.mat

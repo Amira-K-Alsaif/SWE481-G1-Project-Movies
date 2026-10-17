@@ -34,8 +34,8 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
     if (connection != null) connection.close()
   }
 
-  private def browser(): Browser = new Browser(app)
-  private def customers(): Int   = DashboardDb.queryInt(connection, "SELECT COUNT(*) FROM customers")
+  private def browser(): ApiClient = new ApiClient(app)
+  private def customers(): Int     = DashboardDb.queryInt(connection, "SELECT COUNT(*) FROM customers")
 
   "POST /api/v1/user/login with the real database" must {
     "answer 200 with the customer read from the customers table" in {
@@ -52,14 +52,14 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
     "answer 401 for a wrong password and for an unknown email" in {
       val b = browser()
       import b.mat
-      Answer.status(b.postJson(userLogin, credentials("jbrown@ics185.edu", "wrong"))) mustBe UNAUTHORIZED
-      Answer.status(b.postJson(userLogin, credentials("nobody@example.com", "keyboard"))) mustBe UNAUTHORIZED
+      Answer.status(b.requestJson(POST, userLogin, credentials("jbrown@ics185.edu", "wrong"))) mustBe UNAUTHORIZED
+      Answer.status(b.requestJson(POST, userLogin, credentials("nobody@example.com", "keyboard"))) mustBe UNAUTHORIZED
     }
 
     "not log in with the employee account (employees are not customers)" in {
       val b = browser()
       import b.mat
-      Answer.status(b.postJson(userLogin, credentials("classta@email.edu", "classta"))) mustBe UNAUTHORIZED
+      Answer.status(b.requestJson(POST, userLogin, credentials("classta@email.edu", "classta"))) mustBe UNAUTHORIZED
     }
 
     "treat SQL injection as data: no login, and the customers table is unchanged" in {
@@ -73,7 +73,7 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
         credentials("x'; DROP TABLE customers; --", "x")
       )
       attempts.foreach { body =>
-        val result = b.postJson(userLogin, body)
+        val result = b.requestJson(POST, userLogin, body)
         withClue(s"$body must be refused with 401, got ${Answer.describe(result)}: ") {
           Answer.status(result) mustBe UNAUTHORIZED
         }
@@ -88,7 +88,7 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
       val b = browser()
       import b.mat
       loginAsCustomer(b)
-      val result = b.get(userAuthenticate)
+      val result = b.request(GET, userAuthenticate)
       Answer.status(result) mustBe OK
       (Answer.json(result) \ "id").as[Int] mustBe 490001
       (Answer.json(result) \ "email").as[String] mustBe "jbrown@ics185.edu"
@@ -99,7 +99,7 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
       val b = browser()
       import b.mat
       loginAsEmployee(b)
-      Answer.status(b.get(userAuthenticate)) mustBe UNAUTHORIZED
+      Answer.status(b.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
     }
   }
 
@@ -108,9 +108,9 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
       val b = browser()
       import b.mat
       loginAsCustomer(b)
-      Answer.status(b.get(userAuthenticate)) mustBe OK
-      Answer.status(b.post(userLogout)) mustBe OK
-      Answer.status(b.get(userAuthenticate)) mustBe UNAUTHORIZED
+      Answer.status(b.request(GET, userAuthenticate)) mustBe OK
+      Answer.status(b.request(POST, userLogout)) mustBe OK
+      Answer.status(b.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
     }
   }
 }

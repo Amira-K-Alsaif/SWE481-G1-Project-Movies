@@ -12,7 +12,7 @@ import support._
   *
   * The requests go through the real router and DashboardController with in-memory models (support.FakeEmployeeModel,
   * support.FakeXmlImportModel, support.FakeUserModel), so no database is needed. The session is followed like a browser
-  * does (support.Browser), so the tests do not depend on how the session is stored. Expected answers come from the
+  * does (support.ApiClient), so the tests do not depend on how the session is stored. Expected answers come from the
   * DashboardController Scaladoc and the Phase 3 decisions:
   *   - login: 200 { email, fullname } or 401 { "error": "Invalid credentials" } (also for missing or empty fields)
   *   - logout: 200 { "success": true }
@@ -35,17 +35,18 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
   private val invalidCredentials = Json.obj("error" -> "Invalid credentials")
   private val employeeJson       = Json.obj("email" -> "classta@email.edu", "fullname" -> "TA CS122B")
 
-  private def withApp[T](test: UserDashboardApp => T): T = UserDashboardApp.run(new UserDashboardApp())(test)
+  private def withApp[T](test: UserDashboardFixture => T): T =
+    UserDashboardFixture.run(new UserDashboardFixture())(test)
 
   /** Checks that the login failed with 401 and that no employee session was started. */
-  private def mustRefuseLogin(fixture: UserDashboardApp, browser: Browser, body: JsValue): Unit = {
+  private def mustRefuseLogin(fixture: UserDashboardFixture, browser: ApiClient, body: JsValue): Unit = {
     import fixture.mat
-    val result = browser.postJson(dashLogin, body)
+    val result = browser.requestJson(POST, dashLogin, body)
     withClue(s"employee login must be refused with 401, got ${Answer.describe(result)}: ") {
       Answer.status(result) mustBe UNAUTHORIZED
       Answer.json(result) mustBe invalidCredentials
     }
-    val check = browser.get(dashAuthenticate)
+    val check = browser.request(GET, dashAuthenticate)
     withClue(s"a refused login must not start a session, authenticate answered ${Answer.describe(check)}: ") {
       Answer.status(check) mustBe UNAUTHORIZED
     }
@@ -54,48 +55,48 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
   "POST /api/v1/dashboard/login" must {
     "answer 200 with the employee's email and full name" in withApp { f =>
       import f.mat
-      Answer.json(loginAsEmployee(f.browser())) mustBe employeeJson
+      Answer.json(loginAsEmployee(f.client())) mustBe employeeJson
     }
 
     "check exactly the email and password that were sent" in withApp { f =>
-      loginAsEmployee(f.browser())
+      loginAsEmployee(f.client())
       f.employees.calls must contain(Call("authenticate", List("classta@email.edu", "classta")))
     }
 
     "never return the password" in withApp { f =>
       import f.mat
-      val body = Answer.body(loginAsEmployee(f.browser()))
+      val body = Answer.body(loginAsEmployee(f.client()))
       body must not include "classta\""
       body.toLowerCase must not include "password"
     }
 
     "answer 401 'Invalid credentials' for a wrong password" in withApp { f =>
-      mustRefuseLogin(f, f.browser(), credentials(Accounts.employee.email, "wrong"))
+      mustRefuseLogin(f, f.client(), credentials(Accounts.employee.email, "wrong"))
     }
 
     "answer 401 'Invalid credentials' for an unknown email" in withApp { f =>
-      mustRefuseLogin(f, f.browser(), credentials("nobody@example.com", "classta"))
+      mustRefuseLogin(f, f.client(), credentials("nobody@example.com", "classta"))
     }
 
     "answer 401 'Invalid credentials' for a customer's email and password" in withApp { f =>
-      mustRefuseLogin(f, f.browser(), credentials(Accounts.customer.email, Accounts.customerPassword))
+      mustRefuseLogin(f, f.client(), credentials(Accounts.customer.email, Accounts.customerPassword))
     }
 
     "answer 401 'Invalid credentials' when the email is missing" in withApp { f =>
-      mustRefuseLogin(f, f.browser(), Json.obj("password" -> "classta"))
+      mustRefuseLogin(f, f.client(), Json.obj("password" -> "classta"))
     }
 
     "answer 401 'Invalid credentials' when the password is missing" in withApp { f =>
-      mustRefuseLogin(f, f.browser(), Json.obj("email" -> Accounts.employee.email))
+      mustRefuseLogin(f, f.client(), Json.obj("email" -> Accounts.employee.email))
     }
 
     "answer 401 'Invalid credentials' when the email and password are empty" in withApp { f =>
-      mustRefuseLogin(f, f.browser(), credentials("", ""))
+      mustRefuseLogin(f, f.client(), credentials("", ""))
     }
 
     "treat SQL-injection-like input as plain data: refuse it and pass it unchanged to the model" in withApp { f =>
       val injection = "admin' --"
-      mustRefuseLogin(f, f.browser(), credentials(injection, "' OR 1=1 --"))
+      mustRefuseLogin(f, f.client(), credentials(injection, "' OR 1=1 --"))
       f.employees.calls.map(_.args) must contain(List(injection, "' OR 1=1 --"))
     }
   }
@@ -103,13 +104,13 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
   "POST /api/v1/dashboard/logout" must {
     "answer 200 { success: true } and end the employee session" in withApp { f =>
       import f.mat
-      val browser = f.browser()
+      val browser = f.client()
       loginAsEmployee(browser)
-      val result = browser.post(dashLogout)
+      val result = browser.request(POST, dashLogout)
       Answer.status(result) mustBe OK
       Answer.json(result) mustBe Json.obj("success" -> true)
 
-      val after = browser.get(dashAuthenticate)
+      val after = browser.request(GET, dashAuthenticate)
       withClue(s"after logout, authenticate must answer 401, got ${Answer.describe(after)}: ") {
         Answer.status(after) mustBe UNAUTHORIZED
         Answer.json(after) mustBe notAuthenticatedDashboard
@@ -118,20 +119,20 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
 
     "answer 200 when nobody is logged in" in withApp { f =>
       import f.mat
-      val result = f.browser().post(dashLogout)
+      val result = f.client().request(POST, dashLogout)
       Answer.status(result) mustBe OK
       Answer.json(result) mustBe Json.obj("success" -> true)
     }
 
     "end only the employee session: the customer logged in on the same browser stays logged in" in withApp { f =>
       import f.mat
-      val browser = f.browser()
+      val browser = f.client()
       loginAsCustomer(browser)
       loginAsEmployee(browser)
-      Answer.status(browser.post(dashLogout)) mustBe OK
-      Answer.status(browser.get(dashAuthenticate)) mustBe UNAUTHORIZED
+      Answer.status(browser.request(POST, dashLogout)) mustBe OK
+      Answer.status(browser.request(GET, dashAuthenticate)) mustBe UNAUTHORIZED
       withClue("logging out of the dashboard must not log the customer out: ") {
-        Answer.status(browser.get(userAuthenticate)) mustBe OK
+        Answer.status(browser.request(GET, userAuthenticate)) mustBe OK
       }
     }
   }
@@ -139,51 +140,51 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
   "GET /api/v1/dashboard/authenticate" must {
     "answer 401 { error: 'Not authenticated' } without a session" in withApp { f =>
       import f.mat
-      val result = f.browser().get(dashAuthenticate)
+      val result = f.client().request(GET, dashAuthenticate)
       Answer.status(result) mustBe UNAUTHORIZED
       Answer.json(result) mustBe notAuthenticatedDashboard
     }
 
     "answer 200 with the email and full name of the logged-in employee" in withApp { f =>
       import f.mat
-      val browser = f.browser()
+      val browser = f.client()
       loginAsEmployee(browser)
-      val result = browser.get(dashAuthenticate)
+      val result = browser.request(GET, dashAuthenticate)
       Answer.status(result) mustBe OK
       Answer.json(result) mustBe employeeJson
     }
 
     "answer 401 for a customer session: a customer is not an employee" in withApp { f =>
       import f.mat
-      val browser = f.browser()
+      val browser = f.client()
       loginAsCustomer(browser)
-      val result = browser.get(dashAuthenticate)
+      val result = browser.request(GET, dashAuthenticate)
       Answer.status(result) mustBe UNAUTHORIZED
       Answer.json(result) mustBe notAuthenticatedDashboard
     }
 
     "keep the employee logged in when the customer of the same browser logs out" in withApp { f =>
       import f.mat
-      val browser = f.browser()
+      val browser = f.client()
       loginAsEmployee(browser)
       loginAsCustomer(browser)
-      Answer.status(browser.post(userLogout)) mustBe OK
+      Answer.status(browser.request(POST, userLogout)) mustBe OK
       withClue("logging out as a customer must not log the employee out: ") {
-        Answer.status(browser.get(dashAuthenticate)) mustBe OK
+        Answer.status(browser.request(GET, dashAuthenticate)) mustBe OK
       }
     }
   }
 
-  private def withEmployee[T](test: (UserDashboardApp, Browser) => T): T =
-    UserDashboardApp.run(new UserDashboardApp()) { f =>
-      val browser = f.browser()
+  private def withEmployee[T](test: (UserDashboardFixture, ApiClient) => T): T =
+    UserDashboardFixture.run(new UserDashboardFixture()) { f =>
+      val browser = f.client()
       loginAsEmployee(browser)
       test(f, browser)
     }
 
-  private def mustBeNameRequired(f: UserDashboardApp, body: JsValue, browser: Browser): Unit = {
+  private def mustBeNameRequired(f: UserDashboardFixture, body: JsValue, browser: ApiClient): Unit = {
     import f.mat
-    val result = browser.postJson(dashStar, body)
+    val result = browser.requestJson(POST, dashStar, body)
     withClue(s"expected 400 'Star name is required', got ${Answer.describe(result)}: ") {
       Answer.status(result) mustBe BAD_REQUEST
       Answer.json(result) mustBe Json.obj("error" -> "Star name is required")
@@ -194,7 +195,7 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
   "POST /api/v1/dashboard/star" must {
     "answer 200 with the new star id and a message for a star with a birth year" in withEmployee { (f, browser) =>
       import f.mat
-      val result = browser.postJson(dashStar, Json.obj("name" -> "John Doe", "birthYear" -> 1990))
+      val result = browser.requestJson(POST, dashStar, Json.obj("name" -> "John Doe", "birthYear" -> 1990))
       Answer.status(result) mustBe OK
       Answer.json(result) mustBe Json.obj(
         "success" -> true,
@@ -206,7 +207,7 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
 
     "insert a star without a birth year when birthYear is left out" in withEmployee { (f, browser) =>
       import f.mat
-      val result = browser.postJson(dashStar, Json.obj("name" -> "Jane Doe"))
+      val result = browser.requestJson(POST, dashStar, Json.obj("name" -> "Jane Doe"))
       Answer.status(result) mustBe OK
       (Answer.json(result) \ "success").as[Boolean] mustBe true
       f.employees.dataCalls mustBe List(Call("insertStar", List("Jane Doe", None)))
@@ -214,15 +215,15 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
 
     "insert a star without a birth year when birthYear is null" in withEmployee { (f, browser) =>
       import f.mat
-      val result = browser.postJson(dashStar, Json.obj("name" -> "Jane Doe", "birthYear" -> JsNull))
+      val result = browser.requestJson(POST, dashStar, Json.obj("name" -> "Jane Doe", "birthYear" -> JsNull))
       Answer.status(result) mustBe OK
       f.employees.dataCalls mustBe List(Call("insertStar", List("Jane Doe", None)))
     }
 
     "return the id given by the model, so the new star can be found" in withEmployee { (f, browser) =>
       import f.mat
-      val first  = Answer.json(browser.postJson(dashStar, Json.obj("name" -> "Star A")))
-      val second = Answer.json(browser.postJson(dashStar, Json.obj("name" -> "Star B")))
+      val first  = Answer.json(browser.requestJson(POST, dashStar, Json.obj("name" -> "Star A")))
+      val second = Answer.json(browser.requestJson(POST, dashStar, Json.obj("name" -> "Star B")))
       List((first \ "id").as[String], (second \ "id").as[String]) mustBe f.employees.stars.keys.toList
     }
 
@@ -241,15 +242,15 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     "store SQL-injection-like names as plain text" in withEmployee { (f, browser) =>
       import f.mat
       val name   = "Robert'); DROP TABLE stars; --"
-      val result = browser.postJson(dashStar, Json.obj("name" -> name))
+      val result = browser.requestJson(POST, dashStar, Json.obj("name" -> name))
       Answer.status(result) mustBe OK
       (Answer.json(result) \ "message").as[String] mustBe s"Star '$name' added successfully"
       f.employees.dataCalls mustBe List(Call("insertStar", List(name, None)))
     }
 
     "answer 401 'Not authenticated' without an employee session" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
-        mustRequireEmployee(f)(_.postJson(dashStar, Json.obj("name" -> "John Doe", "birthYear" -> 1990)))
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
+        mustRequireEmployee(f)(_.requestJson(POST, dashStar, Json.obj("name" -> "John Doe", "birthYear" -> 1990)))
       }
   }
 
@@ -257,11 +258,11 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
 
   "GET /api/v1/dashboard/metadata" must {
     "answer 200 with every table and its columns and types, grouped by table" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
-        val browser = f.browser()
+        val browser = f.client()
         loginAsEmployee(browser)
-        val result = browser.get(dashMetadata)
+        val result = browser.request(GET, dashMetadata)
         Answer.status(result) mustBe OK
         Answer.json(result) mustBe Json.arr(
           Json.obj(
@@ -290,18 +291,18 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
       }
 
     "answer 200 with an empty list when the database has no tables" in
-      UserDashboardApp.run(new UserDashboardApp(employees = new FakeEmployeeModel(metadata = Nil))) { f =>
+      UserDashboardFixture.run(new UserDashboardFixture(employees = new FakeEmployeeModel(metadata = Nil))) { f =>
         import f.mat
-        val browser = f.browser()
+        val browser = f.client()
         loginAsEmployee(browser)
-        val result = browser.get(dashMetadata)
+        val result = browser.request(GET, dashMetadata)
         Answer.status(result) mustBe OK
         Answer.json(result) mustBe Json.arr()
       }
 
     "answer 401 'Not authenticated' without an employee session" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
-        mustRequireEmployee(f)(_.get(dashMetadata))
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
+        mustRequireEmployee(f)(_.request(GET, dashMetadata))
       }
   }
 
@@ -313,9 +314,9 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     "genreName" -> "Sci-Fi"
   )
 
-  private def mustRefuseMovie(f: UserDashboardApp, browser: Browser, body: JsValue, error: String): Unit = {
+  private def mustRefuseMovie(f: UserDashboardFixture, browser: ApiClient, body: JsValue, error: String): Unit = {
     import f.mat
-    val result = browser.postJson(dashMovie, body)
+    val result = browser.requestJson(POST, dashMovie, body)
     withClue(s"expected 400 '$error' for $body, got ${Answer.describe(result)}: ") {
       Answer.status(result) mustBe BAD_REQUEST
       Answer.json(result) mustBe Json.obj("error" -> error)
@@ -329,7 +330,7 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     "answer 200 with the new movie id and a message, and add the movie with its star and genre" in withEmployee {
       (f, browser) =>
         import f.mat
-        val result = browser.postJson(dashMovie, inception)
+        val result = browser.requestJson(POST, dashMovie, inception)
         Answer.status(result) mustBe OK
         Answer.json(result) mustBe Json.obj(
           "success" -> true,
@@ -344,8 +345,9 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     "answer 409 'Movie already exists' for a movie with the same title, year and director" in withEmployee {
       (f, browser) =>
         import f.mat
-        Answer.status(browser.postJson(dashMovie, inception)) mustBe OK
-        val again = browser.postJson(dashMovie, inception ++ Json.obj("starName" -> "Other", "genreName" -> "Other"))
+        Answer.status(browser.requestJson(POST, dashMovie, inception)) mustBe OK
+        val again =
+          browser.requestJson(POST, dashMovie, inception ++ Json.obj("starName" -> "Other", "genreName" -> "Other"))
         withClue(s"expected 409, got ${Answer.describe(again)}: ") {
           Answer.status(again) mustBe CONFLICT
           Answer.json(again) mustBe Json.obj("error" -> "Movie already exists")
@@ -355,9 +357,9 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
 
     "accept the same title with another year or director (not a duplicate)" in withEmployee { (f, browser) =>
       import f.mat
-      Answer.status(browser.postJson(dashMovie, inception)) mustBe OK
-      Answer.status(browser.postJson(dashMovie, inception ++ Json.obj("year" -> 2011))) mustBe OK
-      Answer.status(browser.postJson(dashMovie, inception ++ Json.obj("director" -> "Someone Else"))) mustBe OK
+      Answer.status(browser.requestJson(POST, dashMovie, inception)) mustBe OK
+      Answer.status(browser.requestJson(POST, dashMovie, inception ++ Json.obj("year" -> 2011))) mustBe OK
+      Answer.status(browser.requestJson(POST, dashMovie, inception ++ Json.obj("director" -> "Someone Else"))) mustBe OK
       f.employees.movies.size mustBe 3
     }
 
@@ -391,22 +393,22 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     "store SQL-injection-like values as plain text" in withEmployee { (f, browser) =>
       import f.mat
       val title  = "Inception'; DELETE FROM movies; --"
-      val result = browser.postJson(dashMovie, inception ++ Json.obj("title" -> title))
+      val result = browser.requestJson(POST, dashMovie, inception ++ Json.obj("title" -> title))
       Answer.status(result) mustBe OK
       (Answer.json(result) \ "message").as[String] mustBe s"Movie '$title' added successfully"
       f.employees.dataCalls.map(_.args.head) mustBe List(title)
     }
 
     "answer 401 'Not authenticated' without an employee session" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
-        mustRequireEmployee(f)(_.postJson(dashMovie, inception))
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
+        mustRequireEmployee(f)(_.requestJson(POST, dashMovie, inception))
       }
   }
 
-  private def upload(browser: Browser, form: MultipartFormData[TemporaryFile]) =
+  private def upload(browser: ApiClient, form: MultipartFormData[TemporaryFile]) =
     browser.send(FakeRequest(POST, dashImport).withMultipartFormDataBody(form))
 
-  private def importOk(f: UserDashboardApp, browser: Browser, form: MultipartFormData[TemporaryFile]): JsValue = {
+  private def importOk(f: UserDashboardFixture, browser: ApiClient, form: MultipartFormData[TemporaryFile]): JsValue = {
     import f.mat
     val result = upload(browser, form)
     withClue(s"expected 200 with the import summary, got ${Answer.describe(result)}: ") {
@@ -416,8 +418,8 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
   }
 
   private def mustRefuseImport(
-    f: UserDashboardApp,
-    browser: Browser,
+    f: UserDashboardFixture,
+    browser: ApiClient,
     form: MultipartFormData[TemporaryFile],
     error: String
   ): Unit = {
@@ -557,7 +559,7 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     }
 
     "answer 401 'Not authenticated' without an employee session" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         mustRequireEmployee(f)(b => upload(b, XmlFixtures.validForm))
       }
   }

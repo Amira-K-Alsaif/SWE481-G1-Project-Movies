@@ -54,11 +54,11 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
   )
 
   /** Every protected endpoint, called by a browser. */
-  private val protectedCalls: Seq[(String, Browser => Result)] = Seq(
-    "GET /api/v1/dashboard/authenticate" -> (_.get(dashAuthenticate)),
-    "POST /api/v1/dashboard/star"        -> (_.postJson(dashStar, star)),
-    "GET /api/v1/dashboard/metadata"     -> (_.get(dashMetadata)),
-    "POST /api/v1/dashboard/movie"       -> (_.postJson(dashMovie, movie)),
+  private val protectedCalls: Seq[(String, ApiClient => Result)] = Seq(
+    "GET /api/v1/dashboard/authenticate" -> (_.request(GET, dashAuthenticate)),
+    "POST /api/v1/dashboard/star"        -> (_.requestJson(POST, dashStar, star)),
+    "GET /api/v1/dashboard/metadata"     -> (_.request(GET, dashMetadata)),
+    "POST /api/v1/dashboard/movie"       -> (_.requestJson(POST, dashMovie, movie)),
     "POST /api/v1/dashboard/import" -> (b =>
       b.send(FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validFormWithPrefix("P3R")))
     )
@@ -84,7 +84,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
     "answer 500 with a JSON error and no internal details" in run(TestApp.build(TestApp.failingDsl)) { (app, m) =>
       implicit val mat: Materializer = m
       mustBeControlledError(
-        new Browser(app).postJson(dashLogin, credentials(Accounts.employee.email, Accounts.employeePassword))
+        new ApiClient(app).requestJson(POST, dashLogin, credentials(Accounts.employee.email, Accounts.employeePassword))
       )
     }
   }
@@ -92,7 +92,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
   "POST star, GET metadata, POST movie, POST import when the database is down" must {
     "each answer 500 with a JSON error and no internal details" in run(downExceptLogin) { (app, m) =>
       implicit val mat: Materializer = m
-      val browser                    = new Browser(app)
+      val browser                    = new ApiClient(app)
       loginAsEmployee(browser)
       protectedCalls.tail.foreach { case (name, call) =>
         withClue(s"$name: ") {
@@ -107,10 +107,10 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
       val (dsl, triggered) = DashboardDb.failingOn(connection)(DashboardDb.isStarLinkInsert)
       run(TestApp.build(dsl)) { (app, m) =>
         implicit val mat: Materializer = m
-        val browser                    = new Browser(app)
+        val browser                    = new ApiClient(app)
         loginAsEmployee(browser)
         try {
-          mustBeControlledError(browser.postJson(dashMovie, movie))
+          mustBeControlledError(browser.requestJson(POST, dashMovie, movie))
           withClue("the simulated failure must have happened (the movie is linked to its star in stars_in_movies): ") {
             triggered.get must be >= 1
           }
@@ -127,7 +127,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
       val (dsl, triggered) = DashboardDb.failingOn(connection)(DashboardDb.isStarLinkInsert)
       run(TestApp.build(dsl)) { (app, m) =>
         implicit val mat: Materializer = m
-        val browser                    = new Browser(app)
+        val browser                    = new ApiClient(app)
         loginAsEmployee(browser)
         try {
           val result =
@@ -147,9 +147,9 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
   }
 
   "Dashboard endpoints with a broken request" must {
-    def withEmployee[T](test: (UserDashboardApp, Browser) => T): T =
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
-        val b = f.browser()
+    def withEmployee[T](test: (UserDashboardFixture, ApiClient) => T): T =
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
+        val b = f.client()
         loginAsEmployee(b)
         test(f, b)
       }
@@ -168,7 +168,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
 
     "refuse an oversized body (2 MB) on POST movie with 413 or 400" in withEmployee { (f, b) =>
       import f.mat
-      val result = b.postJson(dashMovie, movie ++ Json.obj("title" -> ("a" * 2000000)))
+      val result = b.requestJson(POST, dashMovie, movie ++ Json.obj("title" -> ("a" * 2000000)))
       Seq(REQUEST_ENTITY_TOO_LARGE, BAD_REQUEST) must contain(Answer.status(result))
       mustNotLeak(result)
       f.employees.dataCalls mustBe empty
@@ -185,7 +185,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
 
     "refuse an import that is not multipart with a 4xx status, not a 5xx" in withEmployee { (f, b) =>
       import f.mat
-      val result = b.postJson(dashImport, Json.obj("mains" -> "<movies/>"): JsValue)
+      val result = b.requestJson(POST, dashImport, Json.obj("mains" -> "<movies/>"): JsValue)
       Answer.status(result) must (be >= 400 and be < 500)
       mustNotLeak(result)
       f.imports.insertedMovieIds mustBe empty
@@ -194,9 +194,9 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
 
   "Dashboard endpoints with a bad session cookie" must {
     "refuse a tampered employee session cookie on every protected endpoint" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
-        val browser = f.browser()
+        val browser = f.client()
         loginAsEmployee(browser)
         val bad = tampered(browser.cookies)
         protectedCalls.foreach { case (name, call) =>
@@ -210,9 +210,9 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
       }
 
     "refuse a forged employee session cookie on every protected endpoint" in
-      UserDashboardApp.run(new UserDashboardApp()) { f =>
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
-        val browser = f.browser()
+        val browser = f.client()
         loginAsEmployee(browser)
         val bad = forged(browser.cookies)
         protectedCalls.foreach { case (name, call) =>
@@ -224,11 +224,11 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
       }
 
     "refuse an expired employee session (session lifetime set to 2 seconds)" in
-      UserDashboardApp.run(new UserDashboardApp(config = Map("play.http.session.maxAge" -> "2 seconds"))) { f =>
+      UserDashboardFixture.run(new UserDashboardFixture(config = Map("play.http.session.maxAge" -> "2 seconds"))) { f =>
         import f.mat
-        val browser = f.browser()
+        val browser = f.client()
         loginAsEmployee(browser)
-        Answer.status(browser.get(dashAuthenticate)) mustBe OK
+        Answer.status(browser.request(GET, dashAuthenticate)) mustBe OK
         Thread.sleep(3500)
         protectedCalls.foreach { case (name, call) =>
           withClue(s"$name with an expired session: ") {

@@ -96,8 +96,8 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
     }
   }
 
-  private def employeeBrowsers(n: Int): Seq[Browser] = (1 to n).map { _ =>
-    val b = new Browser(app)
+  private def employeeBrowsers(n: Int): Seq[ApiClient] = (1 to n).map { _ =>
+    val b = new ApiClient(app)
     loginAsEmployee(b)
     b
   }
@@ -105,19 +105,19 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
   /** Logs `n` different customers in at the same time, then checks who each browser is. */
   private def customerLogins(n: Int): Future[Seq[(String, Timed, Timed)]] =
     Future.sequence(accounts.take(n).map { case (email, password) =>
-      val b = new Browser(app)
+      val b = new ApiClient(app)
       for {
         login <- timed(b.sendAsync(FakeRequest(POST, userLogin).withJsonBody(credentials(email, password))))
         who   <- timed(b.sendAsync(FakeRequest(GET, userAuthenticate)))
       } yield (email, login, who)
     })
 
-  private def addStar(b: Browser, i: Int): Future[Timed] =
+  private def addStar(b: ApiClient, i: Int): Future[Timed] =
     timed(
       b.sendAsync(FakeRequest(POST, dashStar).withJsonBody(Json.obj("name" -> s"P3Q Star $i", "birthYear" -> 1980)))
     )
 
-  private def addMovie(b: Browser, body: JsValue): Future[Timed] =
+  private def addMovie(b: ApiClient, body: JsValue): Future[Timed] =
     timed(b.sendAsync(FakeRequest(POST, dashMovie).withJsonBody(body)))
 
   private def movie(i: Int): JsObject = Json.obj(
@@ -149,7 +149,8 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
       try {
         val staff  = employeeBrowsers(employees)
         val writes = staff.zipWithIndex.flatMap { case (b, i) => Seq(addStar(b, i), addMovie(b, movie(i))) }
-        val browse = (1 to users).map(_ => timed(new Browser(app).sendAsync(FakeRequest(GET, "/api/v1/movie/genres"))))
+        val browse =
+          (1 to users).map(_ => timed(new ApiClient(app).sendAsync(FakeRequest(GET, "/api/v1/movie/genres"))))
         val logins = customerLogins(users)
         val w      = await(Future.sequence(writes))
         val g      = await(Future.sequence(browse))

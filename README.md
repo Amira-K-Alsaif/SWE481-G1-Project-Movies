@@ -334,13 +334,14 @@ The expected answers come from the Scaladoc of `UserController` and `DashboardCo
 | End to end | Playwright (frontend + backend + database) | Customer: log in, log out (session over), wrong password, cannot open the dashboard | [`frontend/e2e/user-auth.spec.ts`](frontend/e2e/user-auth.spec.ts) |
 | End to end | Playwright (frontend + backend + database) | Employee: `/dashboard` blocked without login; log in and see metadata, add a star, add a movie and open it, import XML and see the summary, log out | [`frontend/e2e/dashboard.spec.ts`](frontend/e2e/dashboard.spec.ts) |
 
-Shared helpers are in `backend/test/support/`:
-- `Browser.scala`: sends requests through the router and keeps cookies like a browser, so the tests do not depend on how the session is stored.
-- `UserDashboardApp.scala`: the test app and the login steps.
-- `UserDashboardFakes.scala`: the fake models and the test accounts.
+Shared helpers in `backend/test/support/`:
+- `ApiClient.scala` (shared with the Movies tests): adds `send`, `request` and `requestJson`, which keep cookies like a browser. This way the session tests do not depend on how the session is stored. `get` and `search` are unchanged.
+- `TestApp.scala` (shared with the Cart tests): adds a `build` overload that takes extra Play configuration, used for the expired-session tests.
+- `UserDashboardFakes.scala`: the fake models, the test accounts, the fixture, and the login steps.
 - `XmlFixtures.scala`: the import files.
 - `DashboardDb.scala`: real-database queries, cleanup, and failure injection.
-- `FailureChecks.scala`: the checks for "500 with no leak", and tampered or forged cookies.
+
+The robustness checks ("500 with no leak", tampered or forged cookies, a slow database) are in `backend/test/robustness/UserFailureSpec.scala` and are shared with `DashboardFailureSpec`.
 
 The frontend helper is `frontend/src/testing/dom-helpers.ts`.
 
