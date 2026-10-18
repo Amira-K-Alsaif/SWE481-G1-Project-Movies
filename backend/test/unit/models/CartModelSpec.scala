@@ -7,11 +7,8 @@ import org.jooq.tools.jdbc.{MockConnection, MockDataProvider, MockExecuteContext
 import org.scalatestplus.play.PlaySpec
 import scala.collection.mutable.ListBuffer
 
-/** Unit tests for CartModel (Phase 3, backend unit tests).
-  *
-  * The database is replaced by jOOQ's MockConnection, which remembers the SQL it receives and answers every query with
-  * no rows. There is one test per model function. Until Phase 4 every model method throws NotImplementedError("not
-  * implemented yet").
+/** Tests CartModel with a mocked database that remembers the SQL it gets. One test per function. They fail until the
+  * model is written.
   */
 class CartModelSpec extends PlaySpec {
 

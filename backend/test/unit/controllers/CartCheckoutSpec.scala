@@ -14,15 +14,9 @@ import scala.collection.mutable.ListBuffer
 import scala.concurrent.Future
 import support.TestApp
 
-/** POST /api/v1/cart/checkout in detail (Phase 3): empty payment information and the recording of the sale.
-  *
-  * The CartModel is stubbed so that it accepts ONE card only (the one in `payment`) and remembers every call of
-  * recordSales. The API says that an invalid payment answers 400 { "success": false, "error": "Invalid payment
-  * information" }, so a request with empty payment fields must get that 400 and record nothing. A valid payment must
-  * call recordSales with the customer and the movies of the request.
-  *
-  * There is one test; it goes through all the cases (valid payment, every field empty, only the card number empty).
-  * Until Phase 4 the endpoint answers 501, so the test fails with "... 501 was not equal to ...".
+/** Checkout in detail. The CartModel is stubbed to accept one card only. A valid payment must record the sale; empty
+  * payment fields must get 400 and record nothing. One test with three cases. It fails with 501 until the endpoint is
+  * written.
   */
 class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
   implicit def mat: Materializer = app.materializer
