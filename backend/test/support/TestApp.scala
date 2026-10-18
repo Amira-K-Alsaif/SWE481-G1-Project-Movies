@@ -29,9 +29,13 @@ object TestApp {
     SQLDialect.POSTGRES
   )
 
-  def build(dsl: DSLContext, extra: Binding[_]*): Application = {
+  def build(dsl: DSLContext, extra: Binding[_]*): Application = build(dsl, Map.empty[String, Any], extra: _*)
+
+  /** The same, with extra Play configuration (for example a short session lifetime). */
+  def build(dsl: DSLContext, config: Map[String, Any], extra: Binding[_]*): Application = {
     val base = new GuiceApplicationBuilder()
       .configure("play.modules.disabled" -> Seq("play.api.db.DBModule", "play.api.db.HikariCPModule"))
+      .configure(config)
       .overrides(bind[DSLContext].toInstance(dsl))
     extra.foldLeft(base)((builder, binding) => builder.overrides(binding)).build()
   }

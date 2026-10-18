@@ -303,3 +303,149 @@ npm test -- --watch=false --browsers=ChromeHeadlessCI   # unit tests
 npx playwright install chromium                          # once
 npx playwright test e2e/cart.e2e.spec.ts                 # end to end (backend must be running)
 ```
+
+## Phase 3: User & Dashboard tests
+
+This part covers the User API (3 routes) and the Dashboard API (7 routes), plus the Angular pages, services and route guards that use them. The controllers and models are still the instructor's skeleton, so **most tests fail on purpose**: they fail on an assertion because the feature is not implemented yet (the API answers `501 Not Implemented`, the guards let everyone in, the services do not send the session cookie), not because of a mistake in the test. Every failure message says what is missing, for example `customer login must answer 200 and start a session, got 501: {"message":"not implemented yet"}`. In Phase 4 the implementation is added and the same tests must pass without changes. The tests run on every pull request to `main` and `development` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
+
+The expected answers come from the Scaladoc of `UserController` and `DashboardController`, the models, the frontend services, and these team decisions:
+
+- A customer session and an employee session are separate. A customer session gets `401 {"error":"Not authenticated"}` on every dashboard endpoint, and an employee session gets `401` on `/api/v1/user/authenticate`.
+- A login with missing or empty fields answers `401` with the normal login error.
+- `POST /dashboard/star`: a birth year that is text, negative or not a whole number answers `400 {"error":"Invalid birth year"}`.
+- `POST /dashboard/movie`: a movie that already exists (same title, year and director) answers `409 {"error":"Movie already exists"}`, and a bad year (text, negative, not a whole number, or far in the future) answers `400 {"error":"Invalid year"}`. `EmployeeModel.addMovie` reports a duplicate by throwing `MovieAlreadyExistsException`.
+- `POST /dashboard/import`: malformed XML or a file that is not XML answers `400 {"error":"Invalid XML file"}`. Bad entries inside valid XML answer `200`, with `errorCount` and `errors` filled in.
+- When the database fails, the answer is `500` with a JSON `error` field and no stack trace, the same as the Movies and Cart tests.
+- The frontend sends the session cookie (`withCredentials: true`). It shows the backend's `message` or `error` when there is one, and otherwise `Something went wrong. Please try again later.`
+
+### User & Dashboard test types
+
+| Type | Tool | What it covers | Files |
+|---|---|---|---|
+| Backend unit (controller) | ScalaTest + Play, real router, in-memory fake models | The 3 User endpoints: status code, exact JSON, the session (login, then authenticate, then logout), wrong, missing or empty credentials, SQL injection kept as data, password never returned, no session mix-up, an employee session rejected | [`backend/test/unit/controllers/UserControllerSpec.scala`](backend/test/unit/controllers/UserControllerSpec.scala) |
+| Backend unit (controller) | ScalaTest + Play, real router, in-memory fake models | The 7 Dashboard endpoints: employee login, logout and authenticate; separate customer and employee sessions; insert star (missing name, invalid birth year); metadata grouped by table; add movie (validation, 409, invalid or future year); XML import (summary counts, duplicates skipped, bad entries reported, missing, malformed or non-XML files, XXE); every protected endpoint answering 401 with no session or a customer session | [`backend/test/unit/controllers/DashboardControllerSpec.scala`](backend/test/unit/controllers/DashboardControllerSpec.scala) |
+| Backend unit (model) | ScalaTest + jOOQ `MockConnection` | `UserModel`, `EmployeeModel` and `XmlImportModel` on an empty database: no customer or employee found, no metadata rows, no existing movies, genres or stars | [`backend/test/unit/models/UserDashboardModelsEmptyDatabaseSpec.scala`](backend/test/unit/models/UserDashboardModelsEmptyDatabaseSpec.scala) |
+| Backend integration (API) | ScalaTest + Play app + real PostgreSQL | User API with the real customers: login, authenticate, logout, SQL injection (the `customers` table is unchanged) | [`backend/test/integration/UserApiIntegrationSpec.scala`](backend/test/integration/UserApiIntegrationSpec.scala) |
+| Backend integration (API) | ScalaTest + Play app + real PostgreSQL | Dashboard API end to end: the real employee, metadata of all 10 tables, the star row (nothing inserted for a missing name or an invalid birth year), the movie and its star, genre and links (new or reused), the new movie readable through the Movies API, duplicate 409, the XML import's rows, and a second import that inserts nothing | [`backend/test/integration/DashboardApiIntegrationSpec.scala`](backend/test/integration/DashboardApiIntegrationSpec.scala) |
+| Stress | ScalaTest + the production app wiring + real PostgreSQL | Concurrent logins, two features at the same time, duplicate inserts, and a large import under load (see below) | [`backend/test/stress/UserDashboardStressSpec.scala`](backend/test/stress/UserDashboardStressSpec.scala) |
+| Robustness | ScalaTest + a broken or failing database | User API: database down or timing out, broken requests, tampered, forged or expired cookies (see below) | [`backend/test/robustness/UserFailureSpec.scala`](backend/test/robustness/UserFailureSpec.scala) |
+| Robustness | ScalaTest + a broken or failing database | Dashboard API: database down, a failure in the middle of add movie or import (rollback), broken requests, bad cookies (see below) | [`backend/test/robustness/DashboardFailureSpec.scala`](backend/test/robustness/DashboardFailureSpec.scala) |
+| Frontend unit (services) | Jasmine + Karma, `HttpTestingController` | Every `AuthService` and `DashboardService` call: URL, method, body, `withCredentials`, errors passed on | [`auth.service.spec.ts`](frontend/src/app/services/auth.service.spec.ts), [`dashboard.service.spec.ts`](frontend/src/app/services/dashboard.service.spec.ts) |
+| Frontend unit (components) | Jasmine + Karma | Customer login page, employee login page, dashboard (metadata, insert star, add movie, import, logout, form checks including an invalid birth year, backend errors, the friendly message on 500 or timeout), logout from the home page | [`login`](frontend/src/app/pages/login/login.component.spec.ts), [`dashboard-login`](frontend/src/app/pages/dashboard-login/dashboard-login.component.spec.ts), [`dashboard`](frontend/src/app/pages/dashboard/dashboard.component.spec.ts), [`home` (logout only)](frontend/src/app/pages/home/home.component.spec.ts) |
+| Frontend unit (guards) | Jasmine + Karma, `RouterTestingHarness` | `employeeGuard` (wired to `/dashboard`) and `authGuard` (not wired yet): ask the backend, redirect on 401 or 500, block direct URL access to `/dashboard` | [`employee.guard.spec.ts`](frontend/src/app/guards/employee.guard.spec.ts), [`auth.guard.spec.ts`](frontend/src/app/guards/auth.guard.spec.ts) |
+| End to end | Playwright (frontend + backend + database) | Customer: log in, log out (session over), wrong password, cannot open the dashboard | [`frontend/e2e/user-auth.spec.ts`](frontend/e2e/user-auth.spec.ts) |
+| End to end | Playwright (frontend + backend + database) | Employee: `/dashboard` blocked without login; log in and see metadata, add a star, add a movie and open it, import XML and see the summary, log out | [`frontend/e2e/dashboard.spec.ts`](frontend/e2e/dashboard.spec.ts) |
+
+### User & Dashboard test counts
+
+Cases that check the same rule on the same endpoint or page, with the same expected answer, are one test (for example missing email, missing password, empty fields, `{}` and no body are one "missing credentials → 401" test). The test runs every case and the failure message names each case that failed, e.g. `[missing email] login must be refused with 401, got 501`.
+
+| Type | User | Dashboard | Total | Passing in Phase 3 |
+|---|---|---|---|---|
+| Backend unit | 16 | 45 | 61 | 0 |
+| Backend integration | 7 | 21 | 28 | 0 |
+| Stress (both features together) | | | 4 | 0 |
+| Robustness | 8 | 10 | 18 | 2 (malformed JSON and a 2 MB body on login, refused by Play's body parser) |
+| Frontend unit | 21 | 43 | 64 | 13 (behavior the skeleton already has: form fields, navigation after a successful login, services passing errors on) |
+| End to end | 4 | 6 | 10 | 0 |
+| **Total** | | | **185** | **15** |
+
+Shared helpers in `backend/test/support/`:
+- `ApiClient.scala` (shared with the Movies tests): adds `send`, `request` and `requestJson`, which keep cookies like a browser. This way the session tests do not depend on how the session is stored. `get` and `search` are unchanged.
+- `TestApp.scala` (shared with the Cart tests): adds a `build` overload that takes extra Play configuration, used for the expired-session tests.
+- `UserDashboardFakes.scala`: the fake models, the test accounts, the fixture, and the login steps.
+- `XmlFixtures.scala`: the import files.
+- `DashboardDb.scala`: real-database queries, cleanup, and failure injection.
+
+The robustness checks ("500 with no leak", tampered or forged cookies, a slow database) are in `backend/test/robustness/UserFailureSpec.scala` and are shared with `DashboardFailureSpec`.
+
+The frontend helper is `frontend/src/testing/dom-helpers.ts`.
+
+### Endpoint → test files
+
+| Endpoint | Backend unit | Backend integration | Stress | Robustness | Frontend unit | End to end |
+|---|---|---|---|---|---|---|
+| `POST /api/v1/user/login` | `UserControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `UserApiIntegrationSpec` | `UserDashboardStressSpec` | `UserFailureSpec` | `auth.service.spec.ts`, `login.component.spec.ts` | `user-auth.spec.ts` |
+| `POST /api/v1/user/logout` | `UserControllerSpec` | `UserApiIntegrationSpec` | none | `UserFailureSpec` | `auth.service.spec.ts`, `home.component.spec.ts` | `user-auth.spec.ts` |
+| `GET /api/v1/user/authenticate` | `UserControllerSpec` | `UserApiIntegrationSpec` | `UserDashboardStressSpec` | `UserFailureSpec` | `auth.service.spec.ts`, `auth.guard.spec.ts` | `user-auth.spec.ts` |
+| `POST /api/v1/dashboard/login` | `DashboardControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard-login.component.spec.ts` | `dashboard.spec.ts` |
+| `POST /api/v1/dashboard/logout` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | none | none | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+| `GET /api/v1/dashboard/authenticate` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | none | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `employee.guard.spec.ts` | `dashboard.spec.ts`, `user-auth.spec.ts` |
+| `POST /api/v1/dashboard/star` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+| `GET /api/v1/dashboard/metadata` | `DashboardControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `DashboardApiIntegrationSpec` | none | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+| `POST /api/v1/dashboard/movie` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+| `POST /api/v1/dashboard/import` | `DashboardControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+
+### User & Dashboard stress scenarios
+
+File: `backend/test/stress/UserDashboardStressSpec.scala`
+
+The app is built like in production: `conf/application.conf`, Play's connection pool and `DatabaseModule`. This way the timings and the duplicate test measure the real database wiring, not a single test connection. Load levels are environment variables, with the defaults in brackets.
+
+| Variable | Meaning |
+|---|---|
+| `STRESS_USERS` [50] | Customers logging in at the same time (at most 453, the customers in the data) |
+| `STRESS_EMPLOYEES` [10] | Employees writing at the same time |
+| `STRESS_DUPLICATES` [20] | Identical add-movie requests sent at the same time |
+| `STRESS_IMPORT_MOVIES` [300] | Movies in the large import |
+| `STRESS_TARGET_MS` [500] | The maximum average login time (course target) |
+| `STRESS_TIMEOUT_S` [120] | The maximum time of a scenario. A deadlock shows up as this timeout |
+
+1. **Concurrent logins:** `STRESS_USERS` different customers log in at the same time. Expected: every login answers 200 with no 5xx; each browser's `authenticate` returns its own email (no session mix-up); the average login time is at most `STRESS_TARGET_MS`. The average, p95 and maximum are printed as `[stress] ...`.
+2. **Two features at the same time:** `STRESS_EMPLOYEES` employees each add a star and a movie, while `STRESS_USERS` customers log in and `STRESS_USERS` requests browse the genres. Expected: all 200 with no 5xx, and exactly the expected movie and star rows are created.
+3. **Concurrent duplicate inserts:** `STRESS_DUPLICATES` identical add-movie requests are sent at once. Expected: exactly one answers 200, all the others answer 409, and the database holds one row.
+4. **Large import under load:** an XML import of `STRESS_IMPORT_MOVIES` movies runs while `STRESS_EMPLOYEES` employees add stars and `STRESS_USERS` customers log in. Expected: no 5xx and no deadlock (everything finishes within `STRESS_TIMEOUT_S`), and `moviesInserted` equals the number of movies. The import time is printed.
+
+The rows written start with `P3Q` or `P3S` and are deleted after each scenario. On every PR the scenarios run inside `sbt test` with the moderate defaults, like the Movies and Cart stress tests. For a heavier local run, set the variables, for example `STRESS_USERS=200 STRESS_IMPORT_MOVIES=2000 sbt "testOnly stress.UserDashboardStressSpec"`.
+
+### User & Dashboard robustness scenarios
+
+`backend/test/robustness/UserFailureSpec.scala`:
+
+1. **Database down or timing out** (jOOQ mock that throws `SQLException`, or waits 3 s and then times out): login answers `500` with a JSON `error` field within 20 s. The body shows no exception name, stack trace, SQL, JDBC URL or database password.
+2. **50 logins at the same time while the database is down:** all answer `500`, with no leak, and the app still answers afterwards.
+3. **Logout and authenticate while the database is down:** they need no database, so they still answer `200` and `401`.
+4. **Broken requests:** malformed JSON gets `400` with no leak; a 2 MB body gets `413` or `400`, not a crash; a body with no `Content-Type` gets `401 Invalid email or password`. Play's body parser already handles the first two, so those two checks can pass in Phase 3.
+5. **Tampered or forged session cookie:** `401 Not authenticated` on `authenticate`.
+6. **Expired session** (session lifetime set to 2 s): `200` before it expires, `401` after.
+
+`backend/test/robustness/DashboardFailureSpec.scala`:
+
+1. **Database down:** dashboard login, and star, metadata, movie and import with a valid employee session, each answer a controlled `500` with no leak.
+2. **Failure in the middle of add movie** (real PostgreSQL, where the `INSERT` into `stars_in_movies` fails as if the connection was lost): `500`, and the transaction is rolled back, so no movie, star or genre of the request remains.
+3. **Failure in the middle of the XML import** (the same injected failure): `500`, and nothing from the files remains (no half-imported data).
+4. **Broken requests:** malformed JSON on star and movie gets `400`; a 2 MB body gets `413` or `400`; a star with no `Content-Type` gets `400 Star name is required`; a non-multipart import gets a 4xx, never a 5xx.
+5. **Tampered or forged employee session cookie:** `401` on authenticate, star, metadata, movie and import, and no data is read or written.
+6. **Expired employee session** (session lifetime set to 2 s): `401` on the same endpoints.
+
+Frontend robustness is in the component specs: when the backend answers 500 or cannot be reached (timeout or network error), the page shows `Something went wrong. Please try again later.` and keeps working. An error the page does not handle fails the test with the message `the page must handle every backend error itself`.
+
+### Running the User & Dashboard tests
+
+Environment variables (names only; put them in `backend/.env` locally, and they are set by the workflow in CI): `DB_DRIVER`, `DB_URL`, `DB_USER`, `DB_PASSWORD`. These are optional: `STRESS_USERS`, `STRESS_EMPLOYEES`, `STRESS_DUPLICATES`, `STRESS_IMPORT_MOVIES`, `STRESS_TARGET_MS`, `STRESS_TIMEOUT_S` for the backend, and `PLAYWRIGHT_CHROMIUM_PATH` for the end-to-end tests. The end-to-end tests read the backend URL from `frontend/src/environments/environment.ts`, the same place as the Angular app.
+
+Backend (needs the database loaded), from `backend/`:
+
+```bash
+sbt "testOnly unit.controllers.UserControllerSpec unit.controllers.DashboardControllerSpec unit.models.UserDashboardModelsEmptyDatabaseSpec"   # unit (no database needed)
+sbt "testOnly integration.UserApiIntegrationSpec integration.DashboardApiIntegrationSpec"       # integration
+sbt "testOnly robustness.UserFailureSpec robustness.DashboardFailureSpec"                       # robustness
+sbt "testOnly stress.UserDashboardStressSpec"                                                   # stress
+```
+
+Frontend, from `frontend/`:
+
+```bash
+npm test -- --watch=false --browsers=ChromeHeadlessCI                     # unit tests
+npx playwright install chromium                                            # once
+npx playwright test e2e/user-auth.spec.ts e2e/dashboard.spec.ts            # end to end (backend must be running)
+```
+
+The end-to-end tests write rows whose names or ids start with `P3E`. In CI the database is thrown away after the job. Locally, you can remove the rows with:
+
+```sql
+DELETE FROM stars_in_movies WHERE movieId IN (SELECT id FROM movies WHERE id LIKE 'P3E%' OR title LIKE 'P3E%') OR starId IN (SELECT id FROM stars WHERE name LIKE 'P3E%');
+DELETE FROM genres_in_movies WHERE movieId IN (SELECT id FROM movies WHERE id LIKE 'P3E%' OR title LIKE 'P3E%');
+DELETE FROM movies WHERE id LIKE 'P3E%' OR title LIKE 'P3E%';
+DELETE FROM stars WHERE name LIKE 'P3E%';
+```
