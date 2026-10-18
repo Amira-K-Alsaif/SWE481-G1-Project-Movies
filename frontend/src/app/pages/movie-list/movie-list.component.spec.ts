@@ -16,9 +16,8 @@ interface Page {
 
 /**
  * Unit tests for the movie list page. The backend is replaced by a spy on
- * MovieService, so these tests only describe what the page must do with the
- * answers: store and show the movies, choose the right search for the active
- * filter, and handle sorting and paging.
+ * MovieService. There is one test per function of the page; each test goes
+ * through all the cases of that function.
  */
 describe("MovieListComponent", () => {
   let fixture: ComponentFixture<MovieListComponent>;
@@ -33,8 +32,12 @@ describe("MovieListComponent", () => {
     };
   }
 
-  /** Creates the page; `query` simulates the URL query string (e.g. ?genre=18). */
+  /**
+   * Creates the page (a fresh one every time, so a test can open it in several
+   * situations); `query` simulates the URL query string (e.g. ?genre=18).
+   */
   function create(query: Record<string, string> = {}, result: Page = page(3)) {
+    TestBed.resetTestingModule();
     movieService = jasmine.createSpyObj<MovieService>("MovieService", [
       "getMovies",
       "getMoviesByGenre",
@@ -69,13 +72,28 @@ describe("MovieListComponent", () => {
     fixture.detectChanges();
   }
 
+  /** Forgets the calls made while the page was opening. */
+  function forgetCalls() {
+    movieService.getMovies.calls.reset();
+    movieService.getMoviesByGenre.calls.reset();
+    movieService.getMoviesByLetter.calls.reset();
+    movieService.fullTextSearch.calls.reset();
+  }
+
   /** The text of the rendered page. */
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? "";
 
-  describe("loading", () => {
-    it("loads the first page of movies when it opens", () => {
-      create({}, page(3));
-      expect(movieService.getMovies).toHaveBeenCalledWith(
+  /** The links of the rendered page. */
+  const hrefs = () =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll("a"),
+    ).map((a) => a.getAttribute("href") ?? "");
+
+  it("loadMovies: loads the first page when it opens and uses the search that matches the active filter", () => {
+    create({}, page(3));
+    expect(movieService.getMovies)
+      .withContext("opening the page")
+      .toHaveBeenCalledWith(
         jasmine.objectContaining({
           page: 1,
           pageSize: 12,
@@ -83,111 +101,72 @@ describe("MovieListComponent", () => {
           sortOrder: "asc",
         }),
       );
-      expect(component.movies).toEqual(page(3).movies);
-    });
+    expect(component.movies).withContext("movies kept").toEqual(page(3).movies);
 
-    it("computes the number of pages from the total count", () => {
-      create({}, page(12, 30));
-      expect(component.totalPages).toBe(3);
-    });
+    create({}, page(12, 30));
+    expect(component.totalPages)
+      .withContext("pages for 30 movies, 12 per page")
+      .toBe(3);
 
-    it("shows a card for every movie with title, year, rating and director", () => {
-      create({}, { movies: [MATCH_POINT], totalCount: 1 });
-      expect(text()).toContain("Match Point");
-      expect(text()).toContain("2005");
-      expect(text()).toContain("7.7");
-      expect(text()).toContain("Woody Allen");
-    });
+    create({ genre: "18", genreText: "Romance" });
+    expect(movieService.getMoviesByGenre)
+      .withContext("genre filter: search used")
+      .toHaveBeenCalledWith(18, 1, 12, "title", "asc");
+    expect(movieService.getMovies)
+      .withContext("genre filter: advanced search not used")
+      .not.toHaveBeenCalled();
+    expect(movieService.fullTextSearch)
+      .withContext("genre filter: full-text search not used")
+      .not.toHaveBeenCalled();
+    expect(movieService.getMoviesByLetter)
+      .withContext("genre filter: letter search not used")
+      .not.toHaveBeenCalled();
+    expect(text()).withContext("genre name shown").toContain("Romance");
 
-    it("links the title to /movies/:id", () => {
-      create({}, { movies: [MATCH_POINT], totalCount: 1 });
-      const link = fixture.nativeElement.querySelector(
-        'a[href="/movies/tt0416320"]',
-      ) as HTMLAnchorElement | null;
-      expect(link?.textContent).toContain("Match Point");
-    });
+    create();
+    forgetCalls();
+    component.filters.letter = "A";
+    component.loadMovies();
+    expect(movieService.getMoviesByLetter)
+      .withContext("letter filter: search used")
+      .toHaveBeenCalledWith("A", 1, 12, "title", "asc");
+    expect(movieService.getMovies)
+      .withContext("letter filter: advanced search not used")
+      .not.toHaveBeenCalled();
+    expect(movieService.getMoviesByGenre)
+      .withContext("letter filter: genre search not used")
+      .not.toHaveBeenCalled();
+    expect(movieService.fullTextSearch)
+      .withContext("letter filter: full-text search not used")
+      .not.toHaveBeenCalled();
 
-    it("links every star to /stars/:id", () => {
-      create({}, { movies: [MATCH_POINT], totalCount: 1 });
-      const hrefs = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll("a"),
-      ).map((a) => a.getAttribute("href"));
-      expect(hrefs).toContain("/stars/nm0328828");
-      expect(hrefs).toContain("/stars/nm0424060");
-    });
+    create();
+    forgetCalls();
+    component.filters.fulltext = "match point";
+    component.loadMovies();
+    expect(movieService.fullTextSearch)
+      .withContext("full-text filter: search used")
+      .toHaveBeenCalledWith("match point", 1, 12);
+    expect(movieService.getMovies)
+      .withContext("full-text filter: advanced search not used")
+      .not.toHaveBeenCalled();
+    expect(movieService.getMoviesByGenre)
+      .withContext("full-text filter: genre search not used")
+      .not.toHaveBeenCalled();
+    expect(movieService.getMoviesByLetter)
+      .withContext("full-text filter: letter search not used")
+      .not.toHaveBeenCalled();
 
-    it("links every genre to the movies of that genre", () => {
-      create({}, { movies: [MATCH_POINT], totalCount: 1 });
-      const hrefs = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll("a"),
-      ).map((a) => a.getAttribute("href") ?? "");
-      expect(hrefs.some((h) => h.startsWith("/movies?genre=18"))).toBeTrue();
-    });
-  });
-
-  describe("choosing the search that matches the active filter", () => {
-    it("browses by genre when ?genre= is in the URL", () => {
-      create({ genre: "18", genreText: "Romance" });
-      expect(movieService.getMoviesByGenre).toHaveBeenCalledWith(
-        18,
-        1,
-        12,
-        "title",
-        "asc",
-      );
-      expect(movieService.getMovies).not.toHaveBeenCalled();
-      expect(movieService.fullTextSearch).not.toHaveBeenCalled();
-      expect(movieService.getMoviesByLetter).not.toHaveBeenCalled();
-      expect(text()).toContain("Romance");
-    });
-
-    it("browses by title letter when a letter filter is set", () => {
-      create();
-      movieService.getMoviesByGenre.calls.reset();
-      movieService.getMovies.calls.reset();
-      movieService.fullTextSearch.calls.reset();
-      movieService.getMoviesByLetter.calls.reset();
-      component.filters.letter = "A";
-      component.loadMovies();
-      expect(movieService.getMoviesByLetter).toHaveBeenCalledWith(
-        "A",
-        1,
-        12,
-        "title",
-        "asc",
-      );
-      expect(movieService.getMovies).not.toHaveBeenCalled();
-      expect(movieService.getMoviesByGenre).not.toHaveBeenCalled();
-      expect(movieService.fullTextSearch).not.toHaveBeenCalled();
-    });
-
-    it("uses the full-text search when a full-text query is set", () => {
-      create();
-      movieService.getMoviesByGenre.calls.reset();
-      movieService.getMovies.calls.reset();
-      movieService.fullTextSearch.calls.reset();
-      movieService.getMoviesByLetter.calls.reset();
-      component.filters.fulltext = "match point";
-      component.loadMovies();
-      expect(movieService.fullTextSearch).toHaveBeenCalledWith(
-        "match point",
-        1,
-        12,
-      );
-      expect(movieService.getMovies).not.toHaveBeenCalled();
-      expect(movieService.getMoviesByGenre).not.toHaveBeenCalled();
-      expect(movieService.getMoviesByLetter).not.toHaveBeenCalled();
-    });
-
-    it("uses the advanced search with the title/year/director/star filters", () => {
-      create();
-      movieService.getMovies.calls.reset();
-      component.filters.title = "Match";
-      component.filters.year = 2005;
-      component.filters.director = "Woody";
-      component.filters.star = "Scarlett";
-      component.loadMovies();
-      expect(movieService.getMovies).toHaveBeenCalledWith(
+    create();
+    forgetCalls();
+    component.filters.title = "Match";
+    component.filters.year = 2005;
+    component.filters.director = "Woody";
+    component.filters.star = "Scarlett";
+    component.loadMovies();
+    expect(movieService.getMovies)
+      .withContext("title, year, director and star filters")
+      .toHaveBeenCalledWith(
         jasmine.objectContaining({
           title: "Match",
           year: 2005,
@@ -195,77 +174,95 @@ describe("MovieListComponent", () => {
           star: "Scarlett",
         }),
       );
-    });
   });
 
-  describe("sorting and page size", () => {
-    it("reloads from page 1 with the new sorting when the sort changes", () => {
-      create({}, page(12, 30));
-      component.currentPage = 3;
-      movieService.getMovies.calls.reset();
-      component.filters.sortBy = "rating";
-      component.filters.sortOrder = "desc";
-      component.onSortChange();
-      expect(component.currentPage).toBe(1);
-      expect(movieService.getMovies).toHaveBeenCalledWith(
+  it("rendering: shows a card for every movie with title, year, rating, director and the links", () => {
+    create({}, { movies: [MATCH_POINT], totalCount: 1 });
+    expect(text()).withContext("title").toContain("Match Point");
+    expect(text()).withContext("year").toContain("2005");
+    expect(text()).withContext("rating").toContain("7.7");
+    expect(text()).withContext("director").toContain("Woody Allen");
+    expect(hrefs())
+      .withContext("link of the title")
+      .toContain("/movies/tt0416320");
+    expect(hrefs())
+      .withContext("links of the stars")
+      .toEqual(
+        jasmine.arrayContaining(["/stars/nm0328828", "/stars/nm0424060"]),
+      );
+    expect(hrefs().some((h) => h.startsWith("/movies?genre=18")))
+      .withContext("link of the genre")
+      .toBeTrue();
+  });
+
+  it("onSortChange: reloads from page 1 with the new sorting", () => {
+    create({}, page(12, 30));
+    component.currentPage = 3;
+    forgetCalls();
+    component.filters.sortBy = "rating";
+    component.filters.sortOrder = "desc";
+    component.onSortChange();
+    expect(component.currentPage).withContext("current page").toBe(1);
+    expect(movieService.getMovies)
+      .withContext("search after the change")
+      .toHaveBeenCalledWith(
         jasmine.objectContaining({
           page: 1,
           sortBy: "rating",
           sortOrder: "desc",
         }),
       );
-    });
-
-    it("reloads from page 1 with the new size when the page size changes", () => {
-      create({}, page(12, 30));
-      component.currentPage = 2;
-      movieService.getMovies.calls.reset();
-      component.moviesPerPage = 25;
-      component.onPageSizeChange();
-      expect(component.currentPage).toBe(1);
-      expect(movieService.getMovies).toHaveBeenCalledWith(
-        jasmine.objectContaining({ page: 1, pageSize: 25 }),
-      );
-    });
   });
 
-  describe("paging", () => {
-    it("loads the next page", () => {
-      create({}, page(12, 30));
-      movieService.getMovies.calls.reset();
-      component.nextPage();
-      expect(component.currentPage).toBe(2);
-      expect(movieService.getMovies).toHaveBeenCalledWith(
-        jasmine.objectContaining({ page: 2 }),
+  it("onPageSizeChange: reloads from page 1 with the new page size", () => {
+    create({}, page(12, 30));
+    component.currentPage = 2;
+    forgetCalls();
+    component.moviesPerPage = 25;
+    component.onPageSizeChange();
+    expect(component.currentPage).withContext("current page").toBe(1);
+    expect(movieService.getMovies)
+      .withContext("search after the change")
+      .toHaveBeenCalledWith(
+        jasmine.objectContaining({ page: 1, pageSize: 25 }),
       );
-    });
+  });
 
-    it("does not go past the last page", () => {
-      create({}, page(12, 30));
-      component.currentPage = 3;
-      movieService.getMovies.calls.reset();
-      component.nextPage();
-      expect(component.currentPage).toBe(3);
-      expect(movieService.getMovies).not.toHaveBeenCalled();
-    });
+  it("nextPage: loads the next page and does not go past the last page", () => {
+    create({}, page(12, 30));
+    forgetCalls();
+    component.nextPage();
+    expect(component.currentPage).withContext("after nextPage").toBe(2);
+    expect(movieService.getMovies)
+      .withContext("search for the next page")
+      .toHaveBeenCalledWith(jasmine.objectContaining({ page: 2 }));
 
-    it("loads the previous page", () => {
-      create({}, page(12, 30));
-      component.currentPage = 2;
-      movieService.getMovies.calls.reset();
-      component.previousPage();
-      expect(component.currentPage).toBe(1);
-      expect(movieService.getMovies).toHaveBeenCalledWith(
-        jasmine.objectContaining({ page: 1 }),
-      );
-    });
+    create({}, page(12, 30));
+    component.currentPage = 3;
+    forgetCalls();
+    component.nextPage();
+    expect(component.currentPage).withContext("on the last page").toBe(3);
+    expect(movieService.getMovies)
+      .withContext("no search on the last page")
+      .not.toHaveBeenCalled();
+  });
 
-    it("does not go before the first page", () => {
-      create({}, page(12, 30));
-      movieService.getMovies.calls.reset();
-      component.previousPage();
-      expect(component.currentPage).toBe(1);
-      expect(movieService.getMovies).not.toHaveBeenCalled();
-    });
+  it("previousPage: loads the previous page and does not go before the first page", () => {
+    create({}, page(12, 30));
+    component.currentPage = 2;
+    forgetCalls();
+    component.previousPage();
+    expect(component.currentPage).withContext("after previousPage").toBe(1);
+    expect(movieService.getMovies)
+      .withContext("search for the previous page")
+      .toHaveBeenCalledWith(jasmine.objectContaining({ page: 1 }));
+
+    create({}, page(12, 30));
+    forgetCalls();
+    component.previousPage();
+    expect(component.currentPage).withContext("on the first page").toBe(1);
+    expect(movieService.getMovies)
+      .withContext("no search on the first page")
+      .not.toHaveBeenCalled();
   });
 });

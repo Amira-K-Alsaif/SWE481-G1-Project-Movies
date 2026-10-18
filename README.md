@@ -50,7 +50,8 @@ PostgreSQL
 .
 ├── .github/workflows/
 │   ├── project-structure-check.yml  # Checks required folders exist
-│   └── lint.yml                     # Lint & format checks on every PR to main
+│   ├── lint.yml                     # Lint & format checks on every PR to main
+│   └── tests.yml                    # Backend, frontend and end-to-end tests on every PR
 ├── DB/
 │   ├── database-schema.sql          # Tables, keys, and the employees table
 │   └── data-loading.sql             # IMDb data inserts
@@ -195,26 +196,88 @@ To only check without changing files (same as CI): `npm run format:check` and `s
 
 In VS Code, install the **Scala (Metals)** extension and click **Import build** when prompted. It reads `build.sbt`, so jOOQ and the generated classes are recognized.
 
+## Phase 3: Overview
+
+In Phase 3 the tests are written **before** the features, so they fail on purpose until the features are implemented in Phase 4. Every failure has a clear reason (`501 Not Implemented`, or `not implemented yet` from a model), never a syntax error or a broken test. Each part of the project has its own section below.
+
+| Requirement | Where it is done |
+|---|---|
+| Unit tests | Controllers, models, services and components, one test per function or endpoint with all its input cases inside |
+| Integration tests | Backend: the API and the models with the real PostgreSQL data. Frontend: the real service with the real components (`src/app/integration/`) |
+| Stress tests | Concurrent requests, two features at the same time (`backend/test/stress/`) |
+| Robustness tests | The database fails, broken requests, bad cookies (`backend/test/robustness/`) |
+| End-to-end tests | Playwright, a real browser with the frontend, the backend and the database (`frontend/e2e/`) |
+| Tests in separate folders by type | See the table in "Continuous integration (shared)" |
+| CI on every pull request | [`tests.yml`](.github/workflows/tests.yml), [`lint.yml`](.github/workflows/lint.yml), [`project-structure-check.yml`](.github/workflows/project-structure-check.yml) |
+
+Results of the whole project in Phase 3 (all tests fail for the reason above, except the behavior the skeleton already has):
+
+| Suite | Tests | Passing |
+|---|---|---|
+| Backend (`sbt test`) | 192 | 4 |
+| Frontend unit (`ng test`) | 98 | 30 |
+| End to end (`npx playwright test`) | 29 | 1 |
+
+### No hardcoded values in the tests and the CI
+
+- **Database:** the backend tests read `DB_DRIVER`, `DB_URL`, `DB_USER` and `DB_PASSWORD` from `conf/application.conf`, which reads them from `backend/.env` (ignored by Git). `build.sbt` reads the same values for `jooqCodegen`, and stops with a clear message when one is missing. It has no default password.
+- **Backend URL:** the end-to-end tests read it from `frontend/src/environments/environment.ts` (`backendBaseUrl`), the same place as the Angular app. In CI the backend URL is the `BACKEND_URL` variable of the workflow.
+- **Frontend URL:** `frontend/playwright.config.ts` defines it once. It can be changed with the `FRONTEND_URL` environment variable (default `http://localhost:4200`).
+- **CI:** the `psql` commands read the `PG*` variables of the workflow. The database of the CI exists only while the job runs. `config/config.example.env` and `backend/.env.example` contain placeholders only.
+
+## Phase 3: Continuous integration (shared)
+
+The tests of all four parts run in GitHub Actions on every pull request to `main` and `development`.
+
+| Workflow | What it runs |
+|---|---|
+| [`tests.yml`](.github/workflows/tests.yml), job `backend` | `sbt test` against a temporary PostgreSQL loaded from `DB/database-schema.sql` and `DB/data-loading.sql` |
+| [`tests.yml`](.github/workflows/tests.yml), job `frontend-unit` | `ng test` with Karma and headless Chrome |
+| [`tests.yml`](.github/workflows/tests.yml), job `e2e` | Playwright, with the real backend and a temporary PostgreSQL |
+| [`lint.yml`](.github/workflows/lint.yml) | ESLint, Prettier and Scalafmt checks |
+| [`project-structure-check.yml`](.github/workflows/project-structure-check.yml) | The required folders and files exist |
+
+- The database used in CI exists only while the job runs and is deleted afterwards, so its password in the workflow file is not a real secret. Real passwords are never committed: locally they come from `backend/.env`, which Git ignores.
+- The tests are written before the features, so **CI is red in Phase 3 on purpose**. The Phase 3 pull requests are merged anyway. The checks turn green as the features are implemented in Phase 4.
+
+Test files are kept in separate folders by type:
+
+| Type | Backend (`backend/test/`) | Frontend (`frontend/`) |
+|---|---|---|
+| Unit | `unit/controllers/`, `unit/models/` | `src/app/**/*.spec.ts`, next to the code they test |
+| Integration | `integration/` | `src/app/integration/` |
+| Stress | `stress/` | none |
+| Robustness | `robustness/` | error cases inside the component specs |
+| End to end | none | `e2e/` |
+| Shared helpers | `support/` | `src/testing/` |
+
+**`authGuard` is not wired yet.** The guard exists (`frontend/src/app/guards/auth.guard.ts`) and has its own unit tests, but it is not attached to the customer routes (`/movies`, `/cart`, `/checkout`, ...). We left it out on purpose in Phase 3: while login is still not implemented, wiring it would send every visitor to the login page and break the pages and the tests of the other parts. It is attached in Phase 4, together with a login step in the end-to-end tests. The `employeeGuard` is already wired to `/dashboard`.
+
+In unit tests there is one test per function (or per endpoint), and all the input cases of that function are inside it. When a case fails, the message starts with the name of the case, for example `valid payment: 501 was not equal to 200`.
+
 ## Phase 3: Movies tests
 
 This part covers the Movies API (8 routes). The controllers and models are still the instructor's skeleton, so **most tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass. The tests run on every pull request to `main` and `development` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
+
+In Phase 3 none of the 58 Movies backend tests pass. On the frontend, 8 of the 24 unit and integration tests pass (the behavior the skeleton already has), and 1 of the 16 Movies end-to-end tests passes.
 
 ### Movies test types
 
 | Type | Tool | What it covers | Files |
 |---|---|---|---|
-| Backend unit (controller) | ScalaTest + Play, in-memory fake models | Status code, JSON shape, defaults (page 1, 12 per page, sort by title) and parameter passing of the 8 Movies endpoints | [`backend/test/unit/controllers/MovieControllerSpec.scala`](backend/test/unit/controllers/MovieControllerSpec.scala) |
-| Backend unit (model) | ScalaTest + jOOQ `MockConnection` | `MovieModel`, `StarModel`, `GenreModel` on an empty database: no movie/star found, empty lists | [`backend/test/unit/models/MovieModelsEmptyDatabaseSpec.scala`](backend/test/unit/models/MovieModelsEmptyDatabaseSpec.scala) |
+| Backend unit (controller) | ScalaTest + Play, in-memory fake models | One test per endpoint (8 tests): status code, JSON shape, defaults (page 1, 12 per page, sort by title) and parameter passing | [`backend/test/unit/controllers/MovieControllerSpec.scala`](backend/test/unit/controllers/MovieControllerSpec.scala) |
+| Backend unit (model) | ScalaTest + jOOQ `MockConnection` | One test per function: all 12 `MovieModel` functions, `StarModel.findById` and `GenreModel.all` on an empty database (no movie or star found, empty lists, counts of 0) | [`backend/test/unit/models/MovieModelsEmptyDatabaseSpec.scala`](backend/test/unit/models/MovieModelsEmptyDatabaseSpec.scala) |
 | Backend integration (models) | ScalaTest + real PostgreSQL | `MovieModel`, `StarModel`, `GenreModel` used directly: counts, paging, sorting, search, full-text, autocomplete, with the real IMDb data | [`backend/test/integration/MovieModelsDatabaseSpec.scala`](backend/test/integration/MovieModelsDatabaseSpec.scala) |
-| Backend integration (API) | ScalaTest + running app + real PostgreSQL | All 8 Movies endpoints end to end with the real IMDb data (9052 movies, 23 genres, ...) | [`backend/test/integration/MovieApiIntegrationSpec.scala`](backend/test/integration/MovieApiIntegrationSpec.scala) |
+| Backend integration (API) | ScalaTest + running app + real PostgreSQL | One test per endpoint (8 tests) end to end with the real IMDb data (9052 movies, 23 genres, ...) | [`backend/test/integration/MovieApiIntegrationSpec.scala`](backend/test/integration/MovieApiIntegrationSpec.scala) |
 | Stress | ScalaTest + running app + real PostgreSQL | Concurrent requests (see below) | [`backend/test/stress/MovieApiStressSpec.scala`](backend/test/stress/MovieApiStressSpec.scala) |
 | Robustness | ScalaTest + app with a broken database | The database fails (see below) | [`backend/test/robustness/MovieApiDatabaseFailureSpec.scala`](backend/test/robustness/MovieApiDatabaseFailureSpec.scala) |
-| Frontend unit (service) | Jasmine + Karma, `HttpTestingController` | Every `MovieService` call: URL, method, query string, body, error propagation | [`frontend/src/app/services/movie.service.spec.ts`](frontend/src/app/services/movie.service.spec.ts) |
+| Frontend unit (service) | Jasmine + Karma, `HttpTestingController` | Every `MovieService` call, one test each (8 tests): URL, method, query string, body, error propagation | [`frontend/src/app/services/movie.service.spec.ts`](frontend/src/app/services/movie.service.spec.ts) |
 | Frontend unit (components) | Jasmine + Karma | Movie list (loading, genre/letter/full-text/advanced search, sorting, paging), movie detail, star detail | [`movie-list`](frontend/src/app/pages/movie-list/movie-list.component.spec.ts), [`movie-detail`](frontend/src/app/pages/movie-detail/movie-detail.component.spec.ts), [`star-detail`](frontend/src/app/pages/star-detail/star-detail.component.spec.ts) |
+| Frontend integration | Jasmine + Karma, real `MovieService` + real components, `HttpTestingController` | The service and the components together (4 tests): the movie list loads through `POST /api/v1/movie/search`, the list from a genre link, the movie detail page and the star page | [`frontend/src/app/integration/movies-pages.integration.spec.ts`](frontend/src/app/integration/movies-pages.integration.spec.ts) |
 | End to end | Playwright (frontend + backend + database) | A user browsing genres, paging, sorting, opening a movie and a star | [`frontend/e2e/movies.spec.ts`](frontend/e2e/movies.spec.ts) |
 | End to end (search) | Playwright | A user searching from the home page: advanced form, full-text search, autocomplete | [`frontend/e2e/search.spec.ts`](frontend/e2e/search.spec.ts) |
 
-Shared helpers: `backend/test/support/` (fake models, test data, request helper) and `frontend/src/testing/movie-fixtures.ts`.
+Shared helpers: `backend/test/support/` (fake models, test data, request helper, and `MovieAssertions.scala`, which makes a wrong status fail with a clear message instead of a JSON parsing error) and `frontend/src/testing/movie-fixtures.ts`.
 
 ### Movies stress scenarios
 
@@ -233,7 +296,7 @@ The application is started with a database that throws an `SQLException` on ever
 
 1. Every Movies endpoint answers `500` and does not hang.
 2. 50 simultaneous requests while the database is down all answer `500`.
-3. Requests that need no database still work (`fulltext` without `q` answers `400`, `autocomplete` with a short query answers `[]`).
+3. Requests that need no database must still work (`fulltext` without `q` answers `400`, `autocomplete` with a short query answers `[]`). This is the expected behavior once the endpoints are written in Phase 4. Today it fails because the endpoints are not written yet and answer `501`.
 
 ### Running the Movies tests
 
@@ -251,22 +314,25 @@ npx playwright install chromium                          # once
 npx playwright test                                      # end to end (backend must be running)
 ```
 
-## Cart tests
+## Phase 3: Cart tests
 
 This part covers the Cart API (`GET/POST /api/v1/cart`, `POST /api/v1/cart/checkout`, `DELETE /api/v1/cart/:movieID`, `DELETE /api/v1/cart`) and the two home routes (`GET /` and `GET /api`). The Cart controllers and models are still the instructor's skeleton, so **most Cart tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass.
+
+In Phase 3 none of the Cart backend and end-to-end tests pass. On the frontend, 9 of the 10 Cart unit tests pass (the behavior the skeleton already has); only the test that loads the cart on start fails.
 
 ### Cart test types
 
 | Type | Tool | What it covers | Files |
 |---|---|---|---|
-| Backend unit (controller) | ScalaTest + Play, stubbed `CartModel` | Status code and JSON of the 5 Cart endpoints (view, add, delete, clear, checkout with a valid and an invalid card) | [`backend/test/controllers/CartControllerSpec.scala`](backend/test/controllers/CartControllerSpec.scala) |
-| Backend unit (checkout) | ScalaTest + Play, stubbed `CartModel` that accepts one card | A valid checkout records the sale of the movies of the cart; empty payment fields answer 400 `Invalid payment information` and record nothing | [`backend/test/controllers/CartCheckoutSpec.scala`](backend/test/controllers/CartCheckoutSpec.scala) |
+| Backend unit (controller) | ScalaTest + Play, stubbed `CartModel` | One test per endpoint (5 tests): status code and JSON of view, add, delete, clear and checkout (the checkout test covers a valid and an invalid card) | [`backend/test/unit/controllers/CartControllerSpec.scala`](backend/test/unit/controllers/CartControllerSpec.scala) |
+| Backend unit (checkout) | ScalaTest + Play, stubbed `CartModel` that accepts one card | One test for the checkout: a valid payment records the sale of the movies of the cart; empty payment fields, or only an empty card number, answer 400 `Invalid payment information` and record nothing | [`backend/test/unit/controllers/CartCheckoutSpec.scala`](backend/test/unit/controllers/CartCheckoutSpec.scala) |
+| Backend unit (model) | ScalaTest + jOOQ `MockConnection` | One test per function: `validateCard` answers `false` when no card matches; `recordSales` writes the sales of the cart movies and nothing for an empty cart | [`backend/test/unit/models/CartModelSpec.scala`](backend/test/unit/models/CartModelSpec.scala) |
 | Backend unit (home) | ScalaTest + Play | `GET /` and `GET /api` answer 200 with the list of endpoints | [`backend/test/controllers/HomeControllerSpec.scala`](backend/test/controllers/HomeControllerSpec.scala) |
 | Backend integration (API) | ScalaTest + running app + real PostgreSQL | Checkout over HTTP with the real IMDb data: a card that exists answers 200 and records one sale per movie, an unknown card answers 400 and records nothing (the sales written by the test are deleted) | [`backend/test/integration/CartCheckoutRealDatabaseSpec.scala`](backend/test/integration/CartCheckoutRealDatabaseSpec.scala) |
 | Stress | ScalaTest + running app + real PostgreSQL | Concurrent Cart requests (see below) | [`backend/test/stress/CartStressSpec.scala`](backend/test/stress/CartStressSpec.scala) |
 | Robustness | ScalaTest + app with a broken database | Checkout while the database fails (see below) | [`backend/test/robustness/CartDatabaseDownSpec.scala`](backend/test/robustness/CartDatabaseDownSpec.scala) |
 | Frontend unit (service) | Jasmine + Karma, `HttpTestingController` | Every `CartService` call: URL, method and body | [`frontend/src/app/services/cart.service.spec.ts`](frontend/src/app/services/cart.service.spec.ts) |
-| Frontend unit (components) | Jasmine + Karma | `CartComponent` (load, show, remove, clear, go to checkout) and `CheckoutComponent` (sends the payment) | [`cart`](frontend/src/app/pages/cart/cart.component.spec.ts), [`checkout`](frontend/src/app/pages/checkout/checkout.component.spec.ts) |
+| Frontend unit (components) | Jasmine + Karma | `CartComponent` (4 tests: start-up load and display, remove, clear, go to checkout) and `CheckoutComponent` (sends the payment) | [`cart`](frontend/src/app/pages/cart/cart.component.spec.ts), [`checkout`](frontend/src/app/pages/checkout/checkout.component.spec.ts) |
 | End to end | Playwright (frontend + backend + database) | Three user journeys: add two movies and remove one, add a movie and clear the cart, pay with a wrong card and see the error | [`frontend/e2e/cart.e2e.spec.ts`](frontend/e2e/cart.e2e.spec.ts) |
 
 Shared helper: `backend/test/support/TestApp.scala` (builds a Play app with the database it is given: an empty mock, a failing mock, or the real one).
@@ -293,7 +359,7 @@ The application is started with a database that throws an `SQLException` on ever
 Backend (needs the database loaded and `backend/.env` filled in, see above), from `backend/`:
 
 ```bash
-sbt "testOnly controllers.* integration.CartCheckoutRealDatabaseSpec stress.CartStressSpec robustness.CartDatabaseDownSpec"
+sbt "testOnly controllers.HomeControllerSpec unit.controllers.CartControllerSpec unit.controllers.CartCheckoutSpec unit.models.CartModelSpec integration.CartCheckoutRealDatabaseSpec stress.CartStressSpec robustness.CartDatabaseDownSpec"
 ```
 
 Frontend, from `frontend/`:
