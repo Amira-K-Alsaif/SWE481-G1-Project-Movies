@@ -8,8 +8,7 @@ import { CanActivateFn } from "@angular/router";
  * 200 the page opens; otherwise (401, error) the user is sent to the login
  * page ("/").
  *
- * Not wired in app.routes.ts yet: home, movies and cart are other team
- * members' routes.
+ * Not used by any route in app.routes.ts yet.
  */
 export const authGuard: CanActivateFn = () => {
   // not implemented yet

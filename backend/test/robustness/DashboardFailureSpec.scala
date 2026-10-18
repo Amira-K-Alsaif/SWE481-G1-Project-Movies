@@ -15,19 +15,15 @@ import scala.concurrent.Await
 import scala.concurrent.duration._
 import support._
 
-/** Robustness of the Dashboard API (every endpoint under /api/v1/dashboard):
-  *   - the database is down (jOOQ MockConnection that throws): every endpoint answers a controlled 500 JSON error
-  *     without stack trace or credentials
-  *   - the database fails in the middle of addMovie or importXml (real PostgreSQL, the INSERT into stars_in_movies
-  *     fails as if the connection was lost): 500, and the transaction is rolled back, so no movie, star or genre of the
-  *     request is left in the database
-  *   - broken requests: malformed JSON, oversized body, no Content-Type, an import that is not multipart
+/** Robustness of the Dashboard API:
+  *   - the database is down (jOOQ MockConnection): every endpoint answers 500 with a JSON error and no internal details
+  *   - the database fails in the middle of add movie or import (real PostgreSQL, the INSERT into stars_in_movies
+  *     fails): 500, and nothing of the request is left in the database
+  *   - broken requests: malformed JSON, a 2 MB body, no Content-Type, an import that is not multipart
   *   - a tampered, forged or expired employee session cookie is refused by every protected endpoint
   *
-  * The real-database tests use DB_URL, DB_USER and DB_PASSWORD and only write rows starting with "P3R", which are
-  * deleted afterwards. Until Phase 4 the endpoints answer 501, so the tests fail with "employee login must answer 200
-  * ..., got 501" or "expected 500 with a JSON error, got 501". Malformed JSON, oversized bodies and a non-multipart
-  * import are already refused by Play's body parsers, so those checks can pass in Phase 3.
+  * The real-database tests use DB_URL, DB_USER and DB_PASSWORD and write rows starting with "P3R", which are deleted
+  * afterwards.
   */
 class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthSteps with FailureChecks {
 
@@ -193,34 +189,25 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with AuthStep
   }
 
   "Dashboard endpoints with a bad session cookie" must {
-    "refuse a tampered employee session cookie on every protected endpoint" in
+    "refuse a tampered or forged employee session cookie on every protected endpoint" in
       UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
         val browser = f.client()
         loginAsEmployee(browser)
-        val bad = tampered(browser.cookies)
-        protectedCalls.foreach { case (name, call) =>
-          browser.setCookies(bad)
-          withClue(s"$name with a tampered cookie: ") {
-            Answer.status(call(browser)) mustBe UNAUTHORIZED
+        val valid = browser.cookies
+        eachCase(
+          "tampered cookie" -> tampered(valid),
+          "forged cookie"   -> forged(valid)
+        ) { bad =>
+          protectedCalls.foreach { case (name, call) =>
+            browser.setCookies(bad)
+            withClue(s"$name: ") {
+              Answer.status(call(browser)) mustBe UNAUTHORIZED
+            }
           }
         }
         f.employees.dataCalls mustBe empty
         f.imports.calls mustBe empty
-      }
-
-    "refuse a forged employee session cookie on every protected endpoint" in
-      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
-        import f.mat
-        val browser = f.client()
-        loginAsEmployee(browser)
-        val bad = forged(browser.cookies)
-        protectedCalls.foreach { case (name, call) =>
-          browser.setCookies(bad)
-          withClue(s"$name with a forged cookie: ") {
-            Answer.status(call(browser)) mustBe UNAUTHORIZED
-          }
-        }
       }
 
     "refuse an expired employee session (session lifetime set to 2 seconds)" in

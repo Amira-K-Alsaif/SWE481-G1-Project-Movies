@@ -69,6 +69,6 @@ object Answer {
 
   def json(result: Result)(implicit mat: Materializer): JsValue = Json.parse(body(result))
 
-  /** "501: {...}", printed in failure messages so the reason of a failure is visible in the CI log. */
+  /** The status and the start of the body, used in failure messages. */
   def describe(result: Result)(implicit mat: Materializer): String = s"${status(result)}: ${body(result).take(300)}"
 }

@@ -15,6 +15,7 @@ import {
   collectUnhandledErrors,
   clickButton,
   FRIENDLY_ERROR,
+  SERVER_FAILURES,
   text,
   type,
 } from "../../../testing/dom-helpers";
@@ -23,14 +24,10 @@ import {
 class BlankComponent {}
 
 /**
- * Unit tests of the employee dashboard page. The backend is replaced by
- * HttpTestingController. For every form the page must send the right request
- * (with the session cookie), show the backend's message on success, the
- * backend's error on 4xx, "Something went wrong. Please try again later." when
- * the backend fails or cannot be reached, and check the form before sending it
- * (same messages as the backend: "Star name is required", "All fields are
- * required", "Invalid year", "Please upload all three files: mains, actors,
- * casts").
+ * Unit tests for the employee dashboard page. The backend is replaced by
+ * HttpTestingController. Each tab must send its request with the session
+ * cookie, show the backend's message or error, show a friendly message when
+ * the server fails, and check the form before sending it.
  */
 describe("DashboardComponent", () => {
   let fixture: ComponentFixture<DashboardComponent>;
@@ -92,6 +89,14 @@ describe("DashboardComponent", () => {
     return req;
   }
 
+  /** Opens a new dashboard page, so each case starts from an empty screen. */
+  async function openFreshPage() {
+    http.match(() => true);
+    fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
   function answer(req: TestRequest, body: object, status = 200) {
     req.flush(body, { status, statusText: String(status) });
     fixture.detectChanges();
@@ -126,10 +131,14 @@ describe("DashboardComponent", () => {
       expect(fixture.nativeElement.querySelectorAll("tbody tr").length).toBe(3);
     });
 
-    it("shows a friendly message when the metadata cannot be loaded (500)", () => {
-      answerMetadata({}, 500);
-      clickButton(fixture, "Database Metadata");
-      expect(text(fixture)).toContain(FRIENDLY_ERROR);
+    it("shows a friendly message when the metadata cannot be loaded (server failure)", async () => {
+      for (const [failure, fail] of SERVER_FAILURES) {
+        await openFreshPage();
+        http.match(`${base}/metadata`).forEach(fail);
+        fixture.detectChanges();
+        clickButton(fixture, "Database Metadata");
+        expect(text(fixture)).withContext(failure).toContain(FRIENDLY_ERROR);
+      }
     });
   });
 
@@ -171,6 +180,16 @@ describe("DashboardComponent", () => {
       expect(text(fixture)).toContain("Star name is required");
     });
 
+    it("does not send a negative birth year and shows 'Invalid birth year'", () => {
+      type(fixture, "#starName", "John Doe");
+      type(fixture, "#birthYear", "-5");
+      clickButton(fixture, "Insert Star");
+      expect(http.match(`${base}/star`).length)
+        .withContext("an invalid birth year must not be sent")
+        .toBe(0);
+      expect(text(fixture)).toContain("Invalid birth year");
+    });
+
     it("shows the backend's error on 400", () => {
       type(fixture, "#starName", "John Doe");
       clickButton(fixture, "Insert Star");
@@ -178,16 +197,16 @@ describe("DashboardComponent", () => {
       expect(text(fixture)).toContain("Star name is required");
     });
 
-    it("shows a friendly message when the backend fails (500) or times out", () => {
-      type(fixture, "#starName", "John Doe");
-      clickButton(fixture, "Insert Star");
-      answer(expectPost("/star"), {}, 500);
-      expect(text(fixture)).toContain(FRIENDLY_ERROR);
-
-      clickButton(fixture, "Insert Star");
-      expectPost("/star").error(new ProgressEvent("timeout"), { status: 0 });
-      fixture.detectChanges();
-      expect(text(fixture)).toContain(FRIENDLY_ERROR);
+    it("shows a friendly message when the server fails", async () => {
+      for (const [failure, fail] of SERVER_FAILURES) {
+        await openFreshPage();
+        answerMetadata(metadata);
+        type(fixture, "#starName", "John Doe");
+        clickButton(fixture, "Insert Star");
+        fail(expectPost("/star"));
+        fixture.detectChanges();
+        expect(text(fixture)).withContext(failure).toContain(FRIENDLY_ERROR);
+      }
     });
   });
 
@@ -235,11 +254,17 @@ describe("DashboardComponent", () => {
       expect(text(fixture)).toContain("Movie already exists");
     });
 
-    it("shows a friendly message when the backend fails (500)", () => {
-      fill();
-      submitMovie();
-      answer(expectPost("/movie"), {}, 500);
-      expect(text(fixture)).toContain(FRIENDLY_ERROR);
+    it("shows a friendly message when the server fails", async () => {
+      for (const [failure, fail] of SERVER_FAILURES) {
+        await openFreshPage();
+        answerMetadata(metadata);
+        clickButton(fixture, "Add Movie");
+        fill();
+        submitMovie();
+        fail(expectPost("/movie"));
+        fixture.detectChanges();
+        expect(text(fixture)).withContext(failure).toContain(FRIENDLY_ERROR);
+      }
     });
 
     it("does not send a form with an empty field and shows 'All fields are required'", () => {
@@ -342,11 +367,17 @@ describe("DashboardComponent", () => {
       expect(text(fixture)).not.toContain("Importing... this may take a while");
     });
 
-    it("shows a friendly message when the backend fails (500)", () => {
-      chooseAll();
-      clickButton(fixture, "Run Import");
-      answer(expectPost("/import"), {}, 500);
-      expect(text(fixture)).toContain(FRIENDLY_ERROR);
+    it("shows a friendly message when the server fails", async () => {
+      for (const [failure, fail] of SERVER_FAILURES) {
+        await openFreshPage();
+        answerMetadata(metadata);
+        clickButton(fixture, "Import Movies Data");
+        chooseAll();
+        clickButton(fixture, "Run Import");
+        fail(expectPost("/import"));
+        fixture.detectChanges();
+        expect(text(fixture)).withContext(failure).toContain(FRIENDLY_ERROR);
+      }
     });
 
     it("does not upload when a file is missing and shows 'Please upload all three files'", () => {
@@ -378,7 +409,7 @@ describe("DashboardComponent", () => {
 
   afterEach(async () => {
     http.match(() => true);
-    // rxjs reports an unhandled error in a setTimeout: let it arrive first
+    // rxjs reports unhandled errors in a setTimeout
     await new Promise((resolve) => setTimeout(resolve));
     unhandled.stop();
     expect(unhandled.errors.length)

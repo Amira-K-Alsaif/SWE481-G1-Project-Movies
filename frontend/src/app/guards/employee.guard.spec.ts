@@ -18,13 +18,10 @@ import { routes } from "../app.routes";
 import { environment } from "../../environments/environment";
 
 /**
- * Unit tests of employeeGuard (the guard of the "dashboard" route).
- *
- * The guard must ask GET /api/v1/dashboard/authenticate (with the session
- * cookie) and only open the dashboard on 200. On 401 — no session, or a
- * customer session — or on an error, it must send the user to
- * /dashboard/login. Until Phase 4 the guard always lets the user in, so these
- * tests fail with "the guard must ask the backend ...".
+ * Unit tests for employeeGuard, the guard of the "dashboard" route. The guard
+ * must ask GET /api/v1/dashboard/authenticate with the session cookie and open
+ * the dashboard only on 200. On 401 (no session, or a customer session) or an
+ * error it must send the user to /dashboard/login.
  */
 describe("employeeGuard", () => {
   let http: HttpTestingController;

@@ -12,11 +12,9 @@ import scala.concurrent.Await
 import scala.concurrent.duration._
 import support._
 
-/** Integration tests of the User API with the real PostgreSQL database (Phase 3): route -> UserController -> UserModel
-  * -> jOOQ -> PostgreSQL, with the customers of DB/data-loading.sql (490001 James Brown, jbrown@ics185.edu / keyboard).
-  * The connection comes from DB_URL, DB_USER and DB_PASSWORD (backend/.env locally, workflow env in CI).
-  *
-  * Until Phase 4 the endpoints answer 501, so the tests fail with "customer login must answer 200 ..., got 501".
+/** Integration tests for the User API on the real PostgreSQL database: route, UserController, UserModel and jOOQ. The
+  * customers come from DB/data-loading.sql (490001 James Brown, jbrown@ics185.edu / keyboard). The database settings
+  * come from DB_URL, DB_USER and DB_PASSWORD (backend/.env locally, workflow variables in CI).
   */
 class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSteps {
 

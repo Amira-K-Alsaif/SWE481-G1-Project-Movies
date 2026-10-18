@@ -312,7 +312,8 @@ The expected answers come from the Scaladoc of `UserController` and `DashboardCo
 
 - A customer session and an employee session are separate. A customer session gets `401 {"error":"Not authenticated"}` on every dashboard endpoint, and an employee session gets `401` on `/api/v1/user/authenticate`.
 - A login with missing or empty fields answers `401` with the normal login error.
-- `POST /dashboard/movie`: a movie that already exists (same title, year and director) answers `409 {"error":"Movie already exists"}`, and a bad year answers `400 {"error":"Invalid year"}`. `EmployeeModel.addMovie` reports a duplicate by throwing `MovieAlreadyExistsException`.
+- `POST /dashboard/star`: a birth year that is text, negative or not a whole number answers `400 {"error":"Invalid birth year"}`.
+- `POST /dashboard/movie`: a movie that already exists (same title, year and director) answers `409 {"error":"Movie already exists"}`, and a bad year (text, negative, not a whole number, or far in the future) answers `400 {"error":"Invalid year"}`. `EmployeeModel.addMovie` reports a duplicate by throwing `MovieAlreadyExistsException`.
 - `POST /dashboard/import`: malformed XML or a file that is not XML answers `400 {"error":"Invalid XML file"}`. Bad entries inside valid XML answer `200`, with `errorCount` and `errors` filled in.
 - When the database fails, the answer is `500` with a JSON `error` field and no stack trace, the same as the Movies and Cart tests.
 - The frontend sends the session cookie (`withCredentials: true`). It shows the backend's `message` or `error` when there is one, and otherwise `Something went wrong. Please try again later.`
@@ -322,17 +323,32 @@ The expected answers come from the Scaladoc of `UserController` and `DashboardCo
 | Type | Tool | What it covers | Files |
 |---|---|---|---|
 | Backend unit (controller) | ScalaTest + Play, real router, in-memory fake models | The 3 User endpoints: status code, exact JSON, the session (login, then authenticate, then logout), wrong, missing or empty credentials, SQL injection kept as data, password never returned, no session mix-up, an employee session rejected | [`backend/test/unit/controllers/UserControllerSpec.scala`](backend/test/unit/controllers/UserControllerSpec.scala) |
-| Backend unit (controller) | ScalaTest + Play, real router, in-memory fake models | The 7 Dashboard endpoints: employee login, logout and authenticate; separate customer and employee sessions; insert star; metadata grouped by table; add movie (validation, 409, invalid year); XML import (summary counts, duplicates skipped, bad entries reported, missing, malformed or non-XML files, XXE); every protected endpoint answering 401 with no session or a customer session | [`backend/test/unit/controllers/DashboardControllerSpec.scala`](backend/test/unit/controllers/DashboardControllerSpec.scala) |
+| Backend unit (controller) | ScalaTest + Play, real router, in-memory fake models | The 7 Dashboard endpoints: employee login, logout and authenticate; separate customer and employee sessions; insert star (missing name, invalid birth year); metadata grouped by table; add movie (validation, 409, invalid or future year); XML import (summary counts, duplicates skipped, bad entries reported, missing, malformed or non-XML files, XXE); every protected endpoint answering 401 with no session or a customer session | [`backend/test/unit/controllers/DashboardControllerSpec.scala`](backend/test/unit/controllers/DashboardControllerSpec.scala) |
+| Backend unit (model) | ScalaTest + jOOQ `MockConnection` | `UserModel`, `EmployeeModel` and `XmlImportModel` on an empty database: no customer or employee found, no metadata rows, no existing movies, genres or stars | [`backend/test/unit/models/UserDashboardModelsEmptyDatabaseSpec.scala`](backend/test/unit/models/UserDashboardModelsEmptyDatabaseSpec.scala) |
 | Backend integration (API) | ScalaTest + Play app + real PostgreSQL | User API with the real customers: login, authenticate, logout, SQL injection (the `customers` table is unchanged) | [`backend/test/integration/UserApiIntegrationSpec.scala`](backend/test/integration/UserApiIntegrationSpec.scala) |
-| Backend integration (API) | ScalaTest + Play app + real PostgreSQL | Dashboard API end to end: the real employee, metadata of all 10 tables, the star row, the movie and its star, genre and links (new or reused), the new movie readable through the Movies API, duplicate 409, the XML import's rows, and a second import that inserts nothing | [`backend/test/integration/DashboardApiIntegrationSpec.scala`](backend/test/integration/DashboardApiIntegrationSpec.scala) |
+| Backend integration (API) | ScalaTest + Play app + real PostgreSQL | Dashboard API end to end: the real employee, metadata of all 10 tables, the star row (nothing inserted for a missing name or an invalid birth year), the movie and its star, genre and links (new or reused), the new movie readable through the Movies API, duplicate 409, the XML import's rows, and a second import that inserts nothing | [`backend/test/integration/DashboardApiIntegrationSpec.scala`](backend/test/integration/DashboardApiIntegrationSpec.scala) |
 | Stress | ScalaTest + the production app wiring + real PostgreSQL | Concurrent logins, two features at the same time, duplicate inserts, and a large import under load (see below) | [`backend/test/stress/UserDashboardStressSpec.scala`](backend/test/stress/UserDashboardStressSpec.scala) |
 | Robustness | ScalaTest + a broken or failing database | User API: database down or timing out, broken requests, tampered, forged or expired cookies (see below) | [`backend/test/robustness/UserFailureSpec.scala`](backend/test/robustness/UserFailureSpec.scala) |
 | Robustness | ScalaTest + a broken or failing database | Dashboard API: database down, a failure in the middle of add movie or import (rollback), broken requests, bad cookies (see below) | [`backend/test/robustness/DashboardFailureSpec.scala`](backend/test/robustness/DashboardFailureSpec.scala) |
 | Frontend unit (services) | Jasmine + Karma, `HttpTestingController` | Every `AuthService` and `DashboardService` call: URL, method, body, `withCredentials`, errors passed on | [`auth.service.spec.ts`](frontend/src/app/services/auth.service.spec.ts), [`dashboard.service.spec.ts`](frontend/src/app/services/dashboard.service.spec.ts) |
-| Frontend unit (components) | Jasmine + Karma | Customer login page, employee login page, dashboard (metadata, insert star, add movie, import, logout, form checks, backend errors, the friendly message on 500 or timeout), logout from the home page | [`login`](frontend/src/app/pages/login/login.component.spec.ts), [`dashboard-login`](frontend/src/app/pages/dashboard-login/dashboard-login.component.spec.ts), [`dashboard`](frontend/src/app/pages/dashboard/dashboard.component.spec.ts), [`home` (logout only)](frontend/src/app/pages/home/home.component.spec.ts) |
+| Frontend unit (components) | Jasmine + Karma | Customer login page, employee login page, dashboard (metadata, insert star, add movie, import, logout, form checks including an invalid birth year, backend errors, the friendly message on 500 or timeout), logout from the home page | [`login`](frontend/src/app/pages/login/login.component.spec.ts), [`dashboard-login`](frontend/src/app/pages/dashboard-login/dashboard-login.component.spec.ts), [`dashboard`](frontend/src/app/pages/dashboard/dashboard.component.spec.ts), [`home` (logout only)](frontend/src/app/pages/home/home.component.spec.ts) |
 | Frontend unit (guards) | Jasmine + Karma, `RouterTestingHarness` | `employeeGuard` (wired to `/dashboard`) and `authGuard` (not wired yet): ask the backend, redirect on 401 or 500, block direct URL access to `/dashboard` | [`employee.guard.spec.ts`](frontend/src/app/guards/employee.guard.spec.ts), [`auth.guard.spec.ts`](frontend/src/app/guards/auth.guard.spec.ts) |
 | End to end | Playwright (frontend + backend + database) | Customer: log in, log out (session over), wrong password, cannot open the dashboard | [`frontend/e2e/user-auth.spec.ts`](frontend/e2e/user-auth.spec.ts) |
 | End to end | Playwright (frontend + backend + database) | Employee: `/dashboard` blocked without login; log in and see metadata, add a star, add a movie and open it, import XML and see the summary, log out | [`frontend/e2e/dashboard.spec.ts`](frontend/e2e/dashboard.spec.ts) |
+
+### User & Dashboard test counts
+
+Cases that check the same rule on the same endpoint or page, with the same expected answer, are one test (for example missing email, missing password, empty fields, `{}` and no body are one "missing credentials → 401" test). The test runs every case and the failure message names each case that failed, e.g. `[missing email] login must be refused with 401, got 501`.
+
+| Type | User | Dashboard | Total | Passing in Phase 3 |
+|---|---|---|---|---|
+| Backend unit | 16 | 45 | 61 | 0 |
+| Backend integration | 7 | 21 | 28 | 0 |
+| Stress (both features together) | | | 4 | 0 |
+| Robustness | 8 | 10 | 18 | 2 (malformed JSON and a 2 MB body on login, refused by Play's body parser) |
+| Frontend unit | 21 | 43 | 64 | 13 (behavior the skeleton already has: form fields, navigation after a successful login, services passing errors on) |
+| End to end | 4 | 6 | 10 | 0 |
+| **Total** | | | **185** | **15** |
 
 Shared helpers in `backend/test/support/`:
 - `ApiClient.scala` (shared with the Movies tests): adds `send`, `request` and `requestJson`, which keep cookies like a browser. This way the session tests do not depend on how the session is stored. `get` and `search` are unchanged.
@@ -349,16 +365,16 @@ The frontend helper is `frontend/src/testing/dom-helpers.ts`.
 
 | Endpoint | Backend unit | Backend integration | Stress | Robustness | Frontend unit | End to end |
 |---|---|---|---|---|---|---|
-| `POST /api/v1/user/login` | `UserControllerSpec` | `UserApiIntegrationSpec` | `UserDashboardStressSpec` | `UserFailureSpec` | `auth.service.spec.ts`, `login.component.spec.ts` | `user-auth.spec.ts` |
+| `POST /api/v1/user/login` | `UserControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `UserApiIntegrationSpec` | `UserDashboardStressSpec` | `UserFailureSpec` | `auth.service.spec.ts`, `login.component.spec.ts` | `user-auth.spec.ts` |
 | `POST /api/v1/user/logout` | `UserControllerSpec` | `UserApiIntegrationSpec` | none | `UserFailureSpec` | `auth.service.spec.ts`, `home.component.spec.ts` | `user-auth.spec.ts` |
 | `GET /api/v1/user/authenticate` | `UserControllerSpec` | `UserApiIntegrationSpec` | `UserDashboardStressSpec` | `UserFailureSpec` | `auth.service.spec.ts`, `auth.guard.spec.ts` | `user-auth.spec.ts` |
-| `POST /api/v1/dashboard/login` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard-login.component.spec.ts` | `dashboard.spec.ts` |
+| `POST /api/v1/dashboard/login` | `DashboardControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard-login.component.spec.ts` | `dashboard.spec.ts` |
 | `POST /api/v1/dashboard/logout` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | none | none | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
 | `GET /api/v1/dashboard/authenticate` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | none | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `employee.guard.spec.ts` | `dashboard.spec.ts`, `user-auth.spec.ts` |
 | `POST /api/v1/dashboard/star` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
-| `GET /api/v1/dashboard/metadata` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | none | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+| `GET /api/v1/dashboard/metadata` | `DashboardControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `DashboardApiIntegrationSpec` | none | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
 | `POST /api/v1/dashboard/movie` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
-| `POST /api/v1/dashboard/import` | `DashboardControllerSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
+| `POST /api/v1/dashboard/import` | `DashboardControllerSpec`, `UserDashboardModelsEmptyDatabaseSpec` | `DashboardApiIntegrationSpec` | `UserDashboardStressSpec` | `DashboardFailureSpec` | `dashboard.service.spec.ts`, `dashboard.component.spec.ts` | `dashboard.spec.ts` |
 
 ### User & Dashboard stress scenarios
 
@@ -386,12 +402,12 @@ The rows written start with `P3Q` or `P3S` and are deleted after each scenario. 
 
 `backend/test/robustness/UserFailureSpec.scala`:
 
-1. **Database down** (jOOQ mock that throws `SQLException`): login answers `500` with a JSON `error` field. The body shows no exception name, stack trace, SQL, JDBC URL or database password.
+1. **Database down or timing out** (jOOQ mock that throws `SQLException`, or waits 3 s and then times out): login answers `500` with a JSON `error` field within 20 s. The body shows no exception name, stack trace, SQL, JDBC URL or database password.
 2. **50 logins at the same time while the database is down:** all answer `500`, with no leak, and the app still answers afterwards.
-3. **Database timeout** (every query waits 3 s, then times out): login answers a controlled `500` within 20 s.
-4. **Logout and authenticate while the database is down:** they need no database, so they still answer `200` and `401`.
-5. **Broken requests:** malformed JSON gets `400` with no leak; a 2 MB body gets `413` or `400`, not a crash; a body with no `Content-Type` gets `401 Invalid email or password`. Play's body parser already handles the first two, so those two checks can pass in Phase 3.
-6. **Bad session cookies:** a tampered cookie, a forged cookie, or an expired session (session lifetime set to 2 s) gets `401` on `authenticate`.
+3. **Logout and authenticate while the database is down:** they need no database, so they still answer `200` and `401`.
+4. **Broken requests:** malformed JSON gets `400` with no leak; a 2 MB body gets `413` or `400`, not a crash; a body with no `Content-Type` gets `401 Invalid email or password`. Play's body parser already handles the first two, so those two checks can pass in Phase 3.
+5. **Tampered or forged session cookie:** `401 Not authenticated` on `authenticate`.
+6. **Expired session** (session lifetime set to 2 s): `200` before it expires, `401` after.
 
 `backend/test/robustness/DashboardFailureSpec.scala`:
 
@@ -399,7 +415,8 @@ The rows written start with `P3Q` or `P3S` and are deleted after each scenario. 
 2. **Failure in the middle of add movie** (real PostgreSQL, where the `INSERT` into `stars_in_movies` fails as if the connection was lost): `500`, and the transaction is rolled back, so no movie, star or genre of the request remains.
 3. **Failure in the middle of the XML import** (the same injected failure): `500`, and nothing from the files remains (no half-imported data).
 4. **Broken requests:** malformed JSON on star and movie gets `400`; a 2 MB body gets `413` or `400`; a star with no `Content-Type` gets `400 Star name is required`; a non-multipart import gets a 4xx, never a 5xx.
-5. **Bad session cookies:** a tampered, forged or expired employee session gets `401` on authenticate, star, metadata, movie and import, and no data is read or written.
+5. **Tampered or forged employee session cookie:** `401` on authenticate, star, metadata, movie and import, and no data is read or written.
+6. **Expired employee session** (session lifetime set to 2 s): `401` on the same endpoints.
 
 Frontend robustness is in the component specs: when the backend answers 500 or cannot be reached (timeout or network error), the page shows `Something went wrong. Please try again later.` and keeps working. An error the page does not handle fails the test with the message `the page must handle every backend error itself`.
 
@@ -410,7 +427,7 @@ Environment variables (names only; put them in `backend/.env` locally, and they 
 Backend (needs the database loaded), from `backend/`:
 
 ```bash
-sbt "testOnly unit.controllers.UserControllerSpec unit.controllers.DashboardControllerSpec"     # unit (no database needed)
+sbt "testOnly unit.controllers.UserControllerSpec unit.controllers.DashboardControllerSpec unit.models.UserDashboardModelsEmptyDatabaseSpec"   # unit (no database needed)
 sbt "testOnly integration.UserApiIntegrationSpec integration.DashboardApiIntegrationSpec"       # integration
 sbt "testOnly robustness.UserFailureSpec robustness.DashboardFailureSpec"                       # robustness
 sbt "testOnly stress.UserDashboardStressSpec"                                                   # stress

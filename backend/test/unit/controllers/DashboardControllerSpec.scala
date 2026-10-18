@@ -8,27 +8,18 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import support._
 
-/** Unit tests of DashboardController: every endpoint under /api/v1/dashboard, one block per endpoint.
+/** Unit tests for DashboardController: every endpoint under /api/v1/dashboard.
   *
-  * The requests go through the real router and DashboardController with in-memory models (support.FakeEmployeeModel,
-  * support.FakeXmlImportModel, support.FakeUserModel), so no database is needed. The session is followed like a browser
-  * does (support.ApiClient), so the tests do not depend on how the session is stored. Expected answers come from the
-  * DashboardController Scaladoc and the Phase 3 decisions:
-  *   - login: 200 { email, fullname } or 401 { "error": "Invalid credentials" } (also for missing or empty fields)
-  *   - logout: 200 { "success": true }
-  *   - authenticate: 200 { email, fullname } or 401 { "error": "Not authenticated" }, also for a customer session; the
-  *     employee and customer sessions are separate
-  *   - star: 200 { success, id, message: "Star '<name>' added successfully" }, 400 { "error": "Star name is required" }
-  *   - metadata: 200 [ { table, columns: [ { name, type } ] } ], grouped from EmployeeModel.getMetadata rows
-  *     Map("table", "column", "type")
-  *   - movie: 200 { success, id, message: "Movie '<title>' added successfully" }, 400 "All fields are required", 400
-  *     "Invalid year", 409 "Movie already exists" (EmployeeModel.addMovie throws MovieAlreadyExistsException)
-  *   - import: 200 { success, moviesInserted, moviesSkipped, genresInserted, starsInserted, starsSkipped, errorCount,
-  *     errors }, 400 "Please upload all three files: mains, actors, casts", 400 "Invalid XML file"
-  *   - star, metadata, movie and import answer 401 { "error": "Not authenticated" } without an employee session
-  *
-  * Until Phase 4 every endpoint answers 501 Not Implemented, so the tests fail with messages such as "employee login
-  * must answer 200 and start a session, got 501: ...".
+  * The requests go through the real router with in-memory fake models, so no database is needed. The cookies the app
+  * sets are sent back on the next request, like a browser does. Expected answers:
+  *   - login: 200 with the employee's email and full name, or 401 "Invalid credentials"
+  *   - logout: 200; authenticate: 200 with the employee, or 401 "Not authenticated" (also for a customer session)
+  *   - star: 200 with the new id, 400 "Star name is required" or 400 "Invalid birth year"
+  *   - metadata: 200 with the columns of each table, grouped from the rows of EmployeeModel.getMetadata
+  *   - movie: 200 with the new id, 400 "All fields are required", 400 "Invalid year" or 409 "Movie already exists"
+  *   - import: 200 with the import summary, 400 "Please upload all three files: mains, actors, casts" or 400 "Invalid
+  *     XML file"
+  *   - star, metadata, movie and import: 401 "Not authenticated" without an employee session
   */
 class DashboardControllerSpec extends PlaySpec with AuthSteps {
 
@@ -70,28 +61,25 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
       body.toLowerCase must not include "password"
     }
 
-    "answer 401 'Invalid credentials' for a wrong password" in withApp { f =>
-      mustRefuseLogin(f, f.client(), credentials(Accounts.employee.email, "wrong"))
-    }
-
-    "answer 401 'Invalid credentials' for an unknown email" in withApp { f =>
-      mustRefuseLogin(f, f.client(), credentials("nobody@example.com", "classta"))
+    "answer 401 'Invalid credentials' for invalid credentials" in withApp { f =>
+      val browser = f.client()
+      eachCase(
+        "wrong password" -> credentials(Accounts.employee.email, "wrong"),
+        "unknown email"  -> credentials("nobody@example.com", "classta")
+      )(body => mustRefuseLogin(f, browser, body))
     }
 
     "answer 401 'Invalid credentials' for a customer's email and password" in withApp { f =>
       mustRefuseLogin(f, f.client(), credentials(Accounts.customer.email, Accounts.customerPassword))
     }
 
-    "answer 401 'Invalid credentials' when the email is missing" in withApp { f =>
-      mustRefuseLogin(f, f.client(), Json.obj("password" -> "classta"))
-    }
-
-    "answer 401 'Invalid credentials' when the password is missing" in withApp { f =>
-      mustRefuseLogin(f, f.client(), Json.obj("email" -> Accounts.employee.email))
-    }
-
-    "answer 401 'Invalid credentials' when the email and password are empty" in withApp { f =>
-      mustRefuseLogin(f, f.client(), credentials("", ""))
+    "answer 401 'Invalid credentials' for missing credentials" in withApp { f =>
+      val browser = f.client()
+      eachCase(
+        "missing email"            -> Json.obj("password" -> "classta"),
+        "missing password"         -> Json.obj("email" -> Accounts.employee.email),
+        "empty email and password" -> credentials("", "")
+      )(body => mustRefuseLogin(f, browser, body))
     }
 
     "treat SQL-injection-like input as plain data: refuse it and pass it unchanged to the model" in withApp { f =>
@@ -192,6 +180,18 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
     f.employees.dataCalls mustBe empty
   }
 
+  private def mustBeInvalidBirthYear(f: UserDashboardFixture, birthYear: JsValue, browser: ApiClient): Unit = {
+    import f.mat
+    val result = browser.requestJson(POST, dashStar, Json.obj("name" -> "John Doe", "birthYear" -> birthYear))
+    withClue(s"expected 400 'Invalid birth year' for $birthYear, got ${Answer.describe(result)}: ") {
+      Answer.status(result) mustBe BAD_REQUEST
+      Answer.json(result) mustBe Json.obj("error" -> "Invalid birth year")
+    }
+    withClue("a star with an invalid birth year must not reach the model: ") {
+      f.employees.dataCalls mustBe empty
+    }
+  }
+
   "POST /api/v1/dashboard/star" must {
     "answer 200 with the new star id and a message for a star with a birth year" in withEmployee { (f, browser) =>
       import f.mat
@@ -205,19 +205,19 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
       f.employees.dataCalls mustBe List(Call("insertStar", List("John Doe", Some(1990))))
     }
 
-    "insert a star without a birth year when birthYear is left out" in withEmployee { (f, browser) =>
+    "insert a star without a birth year when birthYear is left out or null" in withEmployee { (f, browser) =>
       import f.mat
-      val result = browser.requestJson(POST, dashStar, Json.obj("name" -> "Jane Doe"))
-      Answer.status(result) mustBe OK
-      (Answer.json(result) \ "success").as[Boolean] mustBe true
-      f.employees.dataCalls mustBe List(Call("insertStar", List("Jane Doe", None)))
-    }
-
-    "insert a star without a birth year when birthYear is null" in withEmployee { (f, browser) =>
-      import f.mat
-      val result = browser.requestJson(POST, dashStar, Json.obj("name" -> "Jane Doe", "birthYear" -> JsNull))
-      Answer.status(result) mustBe OK
-      f.employees.dataCalls mustBe List(Call("insertStar", List("Jane Doe", None)))
+      eachCase(
+        "birthYear left out" -> Json.obj("name" -> "Jane Doe"),
+        "birthYear null"     -> Json.obj("name" -> "Jane Doe", "birthYear" -> JsNull)
+      ) { body =>
+        val result = browser.requestJson(POST, dashStar, body)
+        withClue(s"expected 200, got ${Answer.describe(result)}: ") {
+          Answer.status(result) mustBe OK
+          (Answer.json(result) \ "success").as[Boolean] mustBe true
+        }
+        f.employees.dataCalls.lastOption mustBe Some(Call("insertStar", List("Jane Doe", None)))
+      }
     }
 
     "return the id given by the model, so the new star can be found" in withEmployee { (f, browser) =>
@@ -227,16 +227,21 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
       List((first \ "id").as[String], (second \ "id").as[String]) mustBe f.employees.stars.keys.toList
     }
 
-    "answer 400 'Star name is required' when the name is missing" in withEmployee { (f, browser) =>
-      mustBeNameRequired(f, Json.obj("birthYear" -> 1990), browser)
+    "answer 400 'Star name is required' when the name is missing, empty or blank" in withEmployee { (f, browser) =>
+      eachCase(
+        "name missing"     -> Json.obj("birthYear" -> 1990),
+        "name empty"       -> Json.obj("name" -> "", "birthYear" -> 1990),
+        "name only spaces" -> Json.obj("name" -> "   ")
+      )(body => mustBeNameRequired(f, body, browser))
     }
 
-    "answer 400 'Star name is required' when the name is empty" in withEmployee { (f, browser) =>
-      mustBeNameRequired(f, Json.obj("name" -> "", "birthYear" -> 1990), browser)
-    }
-
-    "answer 400 'Star name is required' when the name is only spaces" in withEmployee { (f, browser) =>
-      mustBeNameRequired(f, Json.obj("name" -> "   "), browser)
+    "answer 400 'Invalid birth year' when the birth year is text, negative or not a whole number" in withEmployee {
+      (f, browser) =>
+        eachCase[JsValue](
+          "text"               -> JsString("abc"),
+          "negative"           -> JsNumber(-5),
+          "not a whole number" -> JsNumber(1990.5)
+        )(birthYear => mustBeInvalidBirthYear(f, birthYear, browser))
     }
 
     "store SQL-injection-like names as plain text" in withEmployee { (f, browser) =>
@@ -363,31 +368,25 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
       f.employees.movies.size mustBe 3
     }
 
-    for (field <- Seq("title", "year", "director", "starName", "genreName"))
-      s"answer 400 'All fields are required' when $field is missing" in withEmployee { (f, browser) =>
-        mustRefuseMovie(f, browser, inception - field, "All fields are required")
-      }
-
-    for (field <- Seq("title", "director", "starName", "genreName"))
-      s"answer 400 'All fields are required' when $field is empty or blank" in withEmployee { (f, browser) =>
-        mustRefuseMovie(f, browser, inception ++ Json.obj(field -> ""), "All fields are required")
-        mustRefuseMovie(f, browser, inception ++ Json.obj(field -> "   "), "All fields are required")
-      }
-
-    "answer 400 'All fields are required' for an empty JSON object" in withEmployee { (f, browser) =>
-      mustRefuseMovie(f, browser, Json.obj(), "All fields are required")
+    "answer 400 'All fields are required' when any field is missing, empty or blank" in withEmployee { (f, browser) =>
+      val fields  = Seq("title", "year", "director", "starName", "genreName")
+      val texts   = Seq("title", "director", "starName", "genreName")
+      val missing = fields.map(field => s"$field missing" -> (inception - field))
+      val empty   = texts.map(field => s"$field empty" -> (inception ++ Json.obj(field -> "")))
+      val blank   = texts.map(field => s"$field only spaces" -> (inception ++ Json.obj(field -> "   ")))
+      eachCase(missing ++ empty ++ blank :+ ("empty JSON object" -> Json.obj()): _*)(body =>
+        mustRefuseMovie(f, browser, body, "All fields are required")
+      )
     }
 
-    "answer 400 'Invalid year' when the year is text" in withEmployee { (f, browser) =>
-      mustRefuseMovie(f, browser, inception ++ Json.obj("year" -> "twenty-ten"), "Invalid year")
-    }
-
-    "answer 400 'Invalid year' when the year is negative" in withEmployee { (f, browser) =>
-      mustRefuseMovie(f, browser, inception ++ Json.obj("year" -> -2010), "Invalid year")
-    }
-
-    "answer 400 'Invalid year' when the year is not a whole number" in withEmployee { (f, browser) =>
-      mustRefuseMovie(f, browser, inception ++ Json.obj("year" -> 2010.5), "Invalid year")
+    "answer 400 'Invalid year' when the year is text, negative, not a whole number or far in the future" in withEmployee {
+      (f, browser) =>
+        eachCase[JsValue](
+          "text"               -> JsString("twenty-ten"),
+          "negative"           -> JsNumber(-2010),
+          "not a whole number" -> JsNumber(2010.5),
+          "far in the future"  -> JsNumber(3000)
+        )(year => mustRefuseMovie(f, browser, inception ++ Json.obj("year" -> year), "Invalid year"))
     }
 
     "store SQL-injection-like values as plain text" in withEmployee { (f, browser) =>
@@ -496,13 +495,14 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
       f.imports.insertedMovieIds mustBe List("P3X0001")
     }
 
-    for (missing <- Seq("mains", "actors", "casts"))
-      s"answer 400 'Please upload all three files' when the $missing file is missing" in withEmployee { (f, browser) =>
-        val files = Map(
-          "mains"  -> XmlFixtures.validMains,
-          "actors" -> XmlFixtures.validActors,
-          "casts"  -> XmlFixtures.validCasts
-        ) - missing
+    "answer 400 'Please upload all three files' when any file is missing" in withEmployee { (f, browser) =>
+      val valid = Map(
+        "mains"  -> XmlFixtures.validMains,
+        "actors" -> XmlFixtures.validActors,
+        "casts"  -> XmlFixtures.validCasts
+      )
+      val oneMissing = Seq("mains", "actors", "casts").map(name => s"$name file missing" -> (valid - name))
+      eachCase(oneMissing :+ ("no file at all" -> Map.empty[String, String]): _*) { files =>
         mustRefuseImport(
           f,
           browser,
@@ -510,39 +510,26 @@ class DashboardControllerSpec extends PlaySpec with AuthSteps {
           "Please upload all three files: mains, actors, casts"
         )
       }
+    }
 
-    "answer 400 'Please upload all three files' when no file is sent" in withEmployee { (f, browser) =>
-      mustRefuseImport(
-        f,
-        browser,
-        XmlFixtures.form(None, None, None),
-        "Please upload all three files: mains, actors, casts"
+    "answer 400 'Invalid XML file' when a file is malformed XML or not XML at all" in withEmployee { (f, browser) =>
+      val valid = Map(
+        "mains"  -> XmlFixtures.validMains,
+        "actors" -> XmlFixtures.validActors,
+        "casts"  -> XmlFixtures.validCasts
       )
-    }
-
-    for (broken <- Seq("mains", "actors", "casts"))
-      s"answer 400 'Invalid XML file' when the $broken file is malformed XML" in withEmployee { (f, browser) =>
-        val files = Map(
-          "mains"  -> XmlFixtures.validMains,
-          "actors" -> XmlFixtures.validActors,
-          "casts"  -> XmlFixtures.validCasts
-        ) + (broken -> XmlFixtures.malformed)
-        mustRefuseImport(
-          f,
-          browser,
-          XmlFixtures.form(files.get("mains"), files.get("actors"), files.get("casts")),
-          "Invalid XML file"
-        )
+      val malformed = Seq("mains", "actors", "casts").map { name =>
+        val files = valid + (name -> XmlFixtures.malformed)
+        s"$name file malformed" -> XmlFixtures.form(files.get("mains"), files.get("actors"), files.get("casts"))
       }
-
-    "answer 400 'Invalid XML file' when the files are not XML (plain text)" in withEmployee { (f, browser) =>
       val text = Some(XmlFixtures.notXml)
-      mustRefuseImport(f, browser, XmlFixtures.form(text, text, text, ".txt", "text/plain"), "Invalid XML file")
-    }
-
-    "answer 400 'Invalid XML file' when the files are JSON" in withEmployee { (f, browser) =>
       val json = Some("""{"movies": []}""")
-      mustRefuseImport(f, browser, XmlFixtures.form(json, json, json, ".json", "application/json"), "Invalid XML file")
+      eachCase(
+        malformed ++ Seq(
+          "plain text files" -> XmlFixtures.form(text, text, text, ".txt", "text/plain"),
+          "JSON files"       -> XmlFixtures.form(json, json, json, ".json", "application/json")
+        ): _*
+      )(form => mustRefuseImport(f, browser, form, "Invalid XML file"))
     }
 
     "never read local files through an XML external entity (XXE)" in withEmployee { (f, browser) =>

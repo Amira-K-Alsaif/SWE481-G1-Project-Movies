@@ -14,9 +14,9 @@ import { clickButton } from "../../../testing/dom-helpers";
 class BlankComponent {}
 
 /**
- * Unit tests of the customer logout on the home page (User API part only:
- * POST /api/v1/user/logout). The rest of the home page belongs to the Movies
- * tests.
+ * Unit tests of the Logout button of the home page: it must send
+ * POST /api/v1/user/logout with the session cookie and go back to the login
+ * page ("/").
  */
 describe("HomeComponent logout", () => {
   let fixture: ComponentFixture<HomeComponent>;

@@ -16,15 +16,13 @@ import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
 import support._
 
-/** Robustness of the User API (POST /api/v1/user/login, POST /api/v1/user/logout, GET /api/v1/user/authenticate):
-  *   - the database is down or times out (jOOQ MockConnection that throws): login answers a controlled 500 JSON error
-  *     without stack trace or credentials, and the app keeps answering
-  *   - broken requests: malformed JSON, oversized body, no Content-Type
+/** Robustness of the User API:
+  *   - the database is down or times out (jOOQ MockConnection): login answers 500 with a JSON error and no internal
+  *     details, and logout and authenticate still work without the database
+  *   - broken requests: malformed JSON, a 2 MB body, no Content-Type
   *   - a tampered, forged or expired session cookie is refused
   *
-  * Until Phase 4 the endpoints answer 501, so the tests fail with "expected 500 with a JSON error, got 501" or
-  * "customer login must answer 200 ..., got 501". Malformed JSON and oversized bodies are already refused by Play's
-  * body parser, so those checks can pass in Phase 3; they guard against a later change that would answer 500 instead.
+  * Play's body parser already refuses malformed JSON and the 2 MB body.
   */
 class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
 
@@ -37,10 +35,19 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
   private def login(app: Application): Future[Result] =
     route(app, FakeRequest(POST, userLogin).withJsonBody(credentials("jbrown@ics185.edu", "keyboard"))).get
 
-  "POST /api/v1/user/login when the database is down" must {
-    "answer 500 with a JSON error and no internal details" in withDb(TestApp.build(TestApp.failingDsl)) { (app, m) =>
-      implicit val mat: Materializer = m
-      mustBeControlledError(Await.result(login(app), 30.seconds))
+  "POST /api/v1/user/login when the database fails" must {
+    "answer 500 with a JSON error and no internal details, within 20 seconds, when the database is down or times out" in {
+      eachCase[() => Application](
+        "database down"      -> (() => TestApp.build(TestApp.failingDsl)),
+        "database times out" -> (() => TestApp.build(slowDsl(3000)))
+      ) { build =>
+        withDb(build()) { (app, m) =>
+          implicit val mat: Materializer = m
+          val start                      = System.nanoTime()
+          mustBeControlledError(Await.result(login(app), 20.seconds))
+          ((System.nanoTime() - start) / 1e9) must be < 20.0
+        }
+      }
     }
 
     "answer 50 logins at the same time with 500 and keep running" in withDb(TestApp.build(TestApp.failingDsl)) {
@@ -56,12 +63,6 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
         }
     }
 
-    "answer 500 within 20 seconds when the database times out" in withDb(TestApp.build(slowDsl(3000))) { (app, m) =>
-      implicit val mat: Materializer = m
-      val start                      = System.nanoTime()
-      mustBeControlledError(Await.result(login(app), 20.seconds))
-      ((System.nanoTime() - start) / 1e9) must be < 20.0
-    }
   }
 
   "POST /api/v1/user/logout and GET /api/v1/user/authenticate when the database is down" must {
@@ -107,23 +108,24 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
   }
 
   "GET /api/v1/user/authenticate with a bad session cookie" must {
-    "answer 401 for a tampered session cookie" in UserDashboardFixture.run(new UserDashboardFixture()) { f =>
-      import f.mat
-      val browser = f.client()
-      loginAsCustomer(browser)
-      browser.setCookies(tampered(browser.cookies))
-      val result = browser.request(GET, userAuthenticate)
-      Answer.status(result) mustBe UNAUTHORIZED
-      Answer.json(result) mustBe notAuthenticatedUser
-    }
-
-    "answer 401 for a forged session cookie" in UserDashboardFixture.run(new UserDashboardFixture()) { f =>
-      import f.mat
-      val browser = f.client()
-      loginAsCustomer(browser)
-      browser.setCookies(forged(browser.cookies))
-      Answer.status(browser.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
-    }
+    "answer 401 'Not authenticated' for a tampered or forged session cookie" in
+      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
+        import f.mat
+        val browser = f.client()
+        loginAsCustomer(browser)
+        val valid = browser.cookies
+        eachCase(
+          "tampered cookie" -> tampered(valid),
+          "forged cookie"   -> forged(valid)
+        ) { bad =>
+          browser.setCookies(bad)
+          val result = browser.request(GET, userAuthenticate)
+          withClue(s"expected 401 'Not authenticated', got ${Answer.describe(result)}: ") {
+            Answer.status(result) mustBe UNAUTHORIZED
+            Answer.json(result) mustBe notAuthenticatedUser
+          }
+        }
+      }
 
     "answer 401 for an expired session (session lifetime set to 2 seconds)" in
       UserDashboardFixture.run(new UserDashboardFixture(config = Map("play.http.session.maxAge" -> "2 seconds"))) { f =>
@@ -137,7 +139,7 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
   }
 }
 
-/** Checks shared by UserFailureSpec and DashboardFailureSpec (same package). */
+/** Checks used by UserFailureSpec and DashboardFailureSpec. */
 trait FailureChecks extends Matchers {
 
   /** A database that hangs for `delayMillis` and then times out (as if PostgreSQL did not answer). */

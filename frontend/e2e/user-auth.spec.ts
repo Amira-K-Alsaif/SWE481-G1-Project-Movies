@@ -2,12 +2,9 @@ import { expect, Page, test } from "@playwright/test";
 import { environment } from "../src/environments/environment";
 
 /**
- * End-to-end journeys of the customer login (User API, Phase 3). They need the
- * real backend and the IMDb sample database: customer 490001
- * jbrown@ics185.edu / keyboard (DB/data-loading.sql).
- *
- * Until Phase 4 the backend answers 501, so the journeys fail on the first
- * step ("expected /home ...").
+ * End-to-end journeys of the customer login. They need the real backend and
+ * the IMDb sample database: customer 490001 jbrown@ics185.edu / keyboard
+ * (DB/data-loading.sql).
  */
 const BACKEND = environment.backendBaseUrl;
 

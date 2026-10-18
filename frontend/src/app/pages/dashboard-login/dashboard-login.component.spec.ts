@@ -11,6 +11,7 @@ import { environment } from "../../../environments/environment";
 import {
   clickButton,
   FRIENDLY_ERROR,
+  SERVER_FAILURES,
   query,
   text,
   type,
@@ -99,16 +100,17 @@ describe("DashboardLoginComponent", () => {
     expect(router.url).toBe("/dashboard/login");
   });
 
-  it("shows a friendly message when the backend fails (500)", () => {
-    submit("classta@email.edu", "classta");
-    answerLogin({}, 500);
-    expect(text(fixture)).toContain(FRIENDLY_ERROR);
-  });
-
-  it("shows a friendly message when the backend cannot be reached (timeout / network error)", () => {
-    submit("classta@email.edu", "classta");
-    http.expectOne(loginUrl).error(new ProgressEvent("timeout"), { status: 0 });
-    expect(text(fixture)).toContain(FRIENDLY_ERROR);
+  it("shows a friendly message and stays on the page when the server fails", async () => {
+    for (const [failure, fail] of SERVER_FAILURES) {
+      fixture = TestBed.createComponent(DashboardLoginComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      submit("classta@email.edu", "classta");
+      fail(http.expectOne(loginUrl));
+      fixture.detectChanges();
+      expect(text(fixture)).withContext(failure).toContain(FRIENDLY_ERROR);
+      expect(router.url).withContext(failure).toBe("/dashboard/login");
+    }
   });
 
   it("does not call the backend and shows a message when the fields are empty", () => {

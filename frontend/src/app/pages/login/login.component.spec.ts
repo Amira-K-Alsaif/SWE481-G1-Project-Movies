@@ -11,6 +11,7 @@ import { environment } from "../../../environments/environment";
 import {
   clickButton,
   FRIENDLY_ERROR,
+  SERVER_FAILURES,
   query,
   text,
   type,
@@ -123,17 +124,17 @@ describe("LoginComponent", () => {
     expect(text(fixture)).toContain("Your account is locked");
   });
 
-  it("shows a friendly message when the backend fails (500 without an error text)", () => {
-    submit("jbrown@ics185.edu", "keyboard");
-    answerLogin({}, 500);
-    expect(text(fixture)).toContain(FRIENDLY_ERROR);
-  });
-
-  it("shows a friendly message when the backend cannot be reached (timeout / network error)", () => {
-    submit("jbrown@ics185.edu", "keyboard");
-    http.expectOne(loginUrl).error(new ProgressEvent("timeout"), { status: 0 });
-    expect(text(fixture)).toContain(FRIENDLY_ERROR);
-    expect(router.url).toBe("/");
+  it("shows a friendly message and stays on the page when the server fails", async () => {
+    for (const [failure, fail] of SERVER_FAILURES) {
+      fixture = TestBed.createComponent(LoginComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      submit("jbrown@ics185.edu", "keyboard");
+      fail(http.expectOne(loginUrl));
+      fixture.detectChanges();
+      expect(text(fixture)).withContext(failure).toContain(FRIENDLY_ERROR);
+      expect(router.url).withContext(failure).toBe("/");
+    }
   });
 
   it("does not call the backend and shows a message when the fields are empty", () => {

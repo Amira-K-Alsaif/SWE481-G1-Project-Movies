@@ -3,6 +3,7 @@ package support
 import models._
 import org.apache.pekko.stream.Materializer
 import org.jooq.DSLContext
+import org.scalatest.Inspectors
 import org.scalatest.matchers.must.Matchers
 import play.api.Application
 import play.api.inject.bind
@@ -95,9 +96,7 @@ class FakeEmployeeModel(
 
 object FakeEmployeeModel {
 
-  /** Rows as EmployeeModel.getMetadata returns them: one map per column with the keys "table", "column" and "type" (the
-    * "(table, column, type)" of the DashboardController Scaladoc).
-    */
+  /** Rows as EmployeeModel.getMetadata returns them: one map per column with the keys "table", "column" and "type". */
   val metadata: List[Map[String, String]] = List(
     ("movies", "id", "character varying"),
     ("movies", "title", "character varying"),
@@ -201,10 +200,12 @@ object UserDashboardFixture {
   }
 }
 
-/** Steps shared by the User and Dashboard specs. Every step first checks that the step itself worked, with a message
-  * that says which behavior is missing, so that a later assertion never passes or fails for the wrong reason.
-  */
-trait AuthSteps extends Matchers {
+/** Steps shared by the User and Dashboard specs. Each step checks that it worked before the test goes on. */
+trait AuthSteps extends Matchers with Inspectors {
+
+  /** Runs `check` for every named case. Every failing case is reported with its name. */
+  def eachCase[A](cases: (String, A)*)(check: A => Unit): Unit =
+    forEvery(cases) { case (name, input) => withClue(s"[$name] ")(check(input)) }
 
   val userLogin        = "/api/v1/user/login"
   val userLogout       = "/api/v1/user/logout"

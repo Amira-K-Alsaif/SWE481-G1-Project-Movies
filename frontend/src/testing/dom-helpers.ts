@@ -1,10 +1,11 @@
 import { ComponentFixture } from "@angular/core/testing";
+import { TestRequest } from "@angular/common/http/testing";
 import { config } from "rxjs";
 
 /**
- * Collects the errors that a page does not handle (for example a backend
- * error with no error callback), instead of letting them crash the test run.
- * Call `stop()` in afterEach and check that nothing was collected.
+ * Collects the errors a page does not handle (for example a backend error
+ * with no error callback), so a test can check them in afterEach. Call
+ * `stop()` when the test is done.
  */
 export function collectUnhandledErrors(): {
   errors: unknown[];
@@ -18,6 +19,21 @@ export function collectUnhandledErrors(): {
 
 /** The friendly message shown when the backend fails or cannot be reached. */
 export const FRIENDLY_ERROR = "Something went wrong. Please try again later.";
+
+/**
+ * The ways the server can fail, each answering a pending request: a 500
+ * without an error text, or no answer at all (timeout / network error).
+ */
+export const SERVER_FAILURES: [string, (request: TestRequest) => void][] = [
+  [
+    "500 without an error text",
+    (request) => request.flush({}, { status: 500, statusText: "500" }),
+  ],
+  [
+    "timeout / network error",
+    (request) => request.error(new ProgressEvent("timeout"), { status: 0 }),
+  ],
+];
 
 /** Types `value` into the input matching `selector`, like a user would. */
 export function type(

@@ -14,20 +14,18 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration._
 import support._
 
-/** Stress tests of the User and Dashboard APIs together, on the real PostgreSQL database.
+/** Stress tests for the User and Dashboard APIs together, on the real PostgreSQL database.
   *
-  * The app is built exactly like in production (conf/application.conf, the Play DB module and DatabaseModule, with
-  * DB_URL, DB_USER and DB_PASSWORD from the environment), so the numbers measure the real database wiring. Load levels
-  * come from environment variables (defaults in brackets):
-  *   - STRESS_USERS [50]: customers logging in at the same time (at most 453, the customers of the IMDb data)
+  * The app is started from conf/application.conf with the Play DB module, like in production. The load comes from
+  * environment variables (default in brackets):
+  *   - STRESS_USERS [50]: customers logging in at the same time (at most 453)
   *   - STRESS_EMPLOYEES [10]: employees adding stars and movies at the same time
-  *   - STRESS_DUPLICATES [20]: identical "add movie" requests sent at the same time
+  *   - STRESS_DUPLICATES [20]: identical add-movie requests sent at once
   *   - STRESS_IMPORT_MOVIES [300]: movies in the large XML import
-  *   - STRESS_TARGET_MS [500]: maximum average response time of a login (course target)
-  *   - STRESS_TIMEOUT_S [120]: maximum time of a scenario (a deadlock shows up as a timeout)
+  *   - STRESS_TARGET_MS [500]: maximum average login time
+  *   - STRESS_TIMEOUT_S [120]: maximum time of one scenario
   *
-  * Rows written start with "P3Q" (stars and movies) or "P3S" (import) and are deleted afterwards. Until Phase 4 the
-  * endpoints answer 501, so the scenarios fail with "expected no 5xx/only 200, got 501 ...".
+  * Rows written start with "P3Q" or "P3S" and are deleted after each scenario.
   */
 class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthSteps {
 

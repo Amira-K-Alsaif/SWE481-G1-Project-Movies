@@ -1,16 +1,11 @@
 import { expect, Page, test } from "@playwright/test";
 
 /**
- * End-to-end journeys of the employee dashboard (Dashboard API, Phase 3). They
- * need the real backend and database: employee classta@email.edu / classta
- * (DB/database-schema.sql).
+ * End-to-end journeys of the employee dashboard. They need the real backend
+ * and database: employee classta@email.edu / classta (DB/database-schema.sql).
  *
  * Every row written here has a name or id starting with "P3E" plus a run
- * number, so runs never collide. In CI the database is thrown away after the
- * job; locally the rows can be removed with the SQL in the README.
- *
- * Until Phase 4 the backend answers 501, so the journeys fail on the first
- * step ("expected /dashboard ...").
+ * number, so two runs never use the same values.
  */
 const run = String(Date.now() % 10_000_000).padStart(7, "0");
 

@@ -6,9 +6,8 @@ import org.jooq.{DSLContext, ExecuteContext, SQLDialect}
 import org.jooq.exception.DataAccessException
 import org.jooq.impl.{DSL, DefaultExecuteListener, DefaultExecuteListenerProvider}
 
-/** Helpers for the User/Dashboard tests that use the real PostgreSQL database. The connection itself is opened by each
-  * spec like in the Cart and Movies specs (DB_URL, DB_USER, DB_PASSWORD from the environment) and passed in here; no
-  * setting is hard-coded.
+/** Helpers for the User/Dashboard tests that use the real PostgreSQL database. Each spec opens its own connection from
+  * DB_URL, DB_USER and DB_PASSWORD and passes it in here.
   */
 object DashboardDb {
 
@@ -38,9 +37,7 @@ object DashboardDb {
     (dsl, triggered)
   }
 
-  /** "insert into ... stars_in_movies": necessarily the last step of adding a movie or importing a cast, because the
-    * movie and the star must exist first.
-    */
+  /** "insert into ... stars_in_movies": the last step of adding a movie or importing a cast. */
   def isStarLinkInsert(sql: String): Boolean = sql.contains("insert") && sql.contains("stars_in_movies")
 
   def queryInt(connection: Connection, sql: String, params: String*): Int = {

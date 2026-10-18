@@ -6,18 +6,13 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import support._
 
-/** Unit tests of the User API: POST /api/v1/user/login, POST /api/v1/user/logout, GET /api/v1/user/authenticate.
+/** Unit tests for UserController: POST /api/v1/user/login, POST /api/v1/user/logout and GET /api/v1/user/authenticate.
   *
-  * The requests go through the real router and UserController; UserModel and EmployeeModel are in-memory fakes, so no
-  * database is needed. The session is followed like a browser does (support.ApiClient keeps the cookies the app sets),
-  * so the tests do not depend on how the session is stored. Expected answers come from the UserController Scaladoc:
-  *   - login: 200 { id, firstname, lastname, email } or 401 { "success": false, "error": "Invalid email or password" }
-  *     (also for missing or empty fields)
-  *   - logout: 200 { "success": true, "message": "Logged out successfully" }
-  *   - authenticate: 200 { id, email } or 401 { "success": false, "error": "Not authenticated" }
-  *
-  * Until Phase 4 every endpoint answers 501 Not Implemented, so the tests fail with messages such as "customer login
-  * must answer 200 and start a session, got 501: ...".
+  * The requests go through the real router with in-memory fake models, so no database is needed. The cookies the app
+  * sets are sent back on the next request, like a browser does. Expected answers:
+  *   - login: 200 with the customer, or 401 "Invalid email or password" (also for missing or empty fields)
+  *   - logout: 200 "Logged out successfully"
+  *   - authenticate: 200 with the customer's id and email, or 401 "Not authenticated"
   */
 class UserControllerSpec extends PlaySpec with AuthSteps {
 
@@ -63,39 +58,23 @@ class UserControllerSpec extends PlaySpec with AuthSteps {
       body.toLowerCase must not include "password"
     }
 
-    "answer 401 'Invalid email or password' for a wrong password, without starting a session" in withApp { f =>
+    "answer 401 'Invalid email or password' for invalid credentials, without starting a session" in withApp { f =>
       val browser = f.client()
-      mustBeRejected(f, browser, browser.requestJson(POST, userLogin, credentials(Accounts.customer.email, "wrong")))
+      eachCase(
+        "wrong password" -> credentials(Accounts.customer.email, "wrong"),
+        "unknown email"  -> credentials("nobody@example.com", "keyboard")
+      )(body => mustBeRejected(f, browser, browser.requestJson(POST, userLogin, body)))
     }
 
-    "answer 401 'Invalid email or password' for an unknown email, without starting a session" in withApp { f =>
+    "answer 401 'Invalid email or password' for missing credentials, without starting a session" in withApp { f =>
       val browser = f.client()
-      mustBeRejected(f, browser, browser.requestJson(POST, userLogin, credentials("nobody@example.com", "keyboard")))
-    }
-
-    "answer 401 'Invalid email or password' when the email is missing" in withApp { f =>
-      val browser = f.client()
-      mustBeRejected(f, browser, browser.requestJson(POST, userLogin, Json.obj("password" -> "keyboard")))
-    }
-
-    "answer 401 'Invalid email or password' when the password is missing" in withApp { f =>
-      val browser = f.client()
-      mustBeRejected(f, browser, browser.requestJson(POST, userLogin, Json.obj("email" -> Accounts.customer.email)))
-    }
-
-    "answer 401 'Invalid email or password' when the email and password are empty" in withApp { f =>
-      val browser = f.client()
-      mustBeRejected(f, browser, browser.requestJson(POST, userLogin, credentials("", "")))
-    }
-
-    "answer 401 'Invalid email or password' for an empty JSON object" in withApp { f =>
-      val browser = f.client()
-      mustBeRejected(f, browser, browser.requestJson(POST, userLogin, Json.obj()))
-    }
-
-    "answer 401 'Invalid email or password' when there is no body at all" in withApp { f =>
-      val browser = f.client()
-      mustBeRejected(f, browser, browser.request(POST, userLogin))
+      eachCase[ApiClient => play.api.mvc.Result](
+        "missing email"            -> (_.requestJson(POST, userLogin, Json.obj("password" -> "keyboard"))),
+        "missing password"         -> (_.requestJson(POST, userLogin, Json.obj("email" -> Accounts.customer.email))),
+        "empty email and password" -> (_.requestJson(POST, userLogin, credentials("", ""))),
+        "empty JSON object"        -> (_.requestJson(POST, userLogin, Json.obj())),
+        "no body at all"           -> (_.request(POST, userLogin))
+      )(send => mustBeRejected(f, browser, send(browser)))
     }
 
     "treat SQL-injection-like input as plain data: refuse it and pass it unchanged to the model" in withApp { f =>
@@ -153,11 +132,18 @@ class UserControllerSpec extends PlaySpec with AuthSteps {
   }
 
   "GET /api/v1/user/authenticate" must {
-    "answer 401 { success: false, error: 'Not authenticated' } without a session" in withApp { f =>
+    "answer 401 { success: false, error: 'Not authenticated' } without a valid session" in withApp { f =>
       import f.mat
-      val result = f.client().request(GET, userAuthenticate)
-      Answer.status(result) mustBe UNAUTHORIZED
-      Answer.json(result) mustBe notAuthenticatedUser
+      eachCase(
+        "no cookie"      -> FakeRequest(GET, userAuthenticate),
+        "unknown cookie" -> FakeRequest(GET, userAuthenticate).withCookies(play.api.mvc.Cookie("x", "y"))
+      ) { request =>
+        val result = f.client().send(request)
+        withClue(s"expected 401 'Not authenticated', got ${Answer.describe(result)}: ") {
+          Answer.status(result) mustBe UNAUTHORIZED
+          Answer.json(result) mustBe notAuthenticatedUser
+        }
+      }
     }
 
     "answer 200 with the id and email of the logged-in customer" in withApp { f =>
@@ -198,12 +184,6 @@ class UserControllerSpec extends PlaySpec with AuthSteps {
       val result = browser.request(GET, userAuthenticate)
       Answer.status(result) mustBe UNAUTHORIZED
       Answer.json(result) mustBe notAuthenticatedUser
-    }
-
-    "answer 401 for a request that carries an unknown cookie" in withApp { f =>
-      import f.mat
-      val result = f.client().send(FakeRequest(GET, userAuthenticate).withCookies(play.api.mvc.Cookie("x", "y")))
-      Answer.status(result) mustBe UNAUTHORIZED
     }
   }
 }

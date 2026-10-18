@@ -16,14 +16,10 @@ import { authGuard } from "./auth.guard";
 import { environment } from "../../environments/environment";
 
 /**
- * Unit tests of authGuard (the guard of the customer pages; it is not wired
- * to any route yet, see the README).
- *
- * The guard must ask GET /api/v1/user/authenticate (with the session cookie)
- * and only open the page on 200. On 401 — no session, or an employee session
- * — or on an error, it must send the user to the login page "/". Until Phase 4
- * the guard always lets the user in, so these tests fail with "the guard must
- * ask the backend ...".
+ * Unit tests for authGuard, the guard of the customer pages. The guard must
+ * ask GET /api/v1/user/authenticate with the session cookie and open the page
+ * only on 200. On 401 (no session, or an employee session) or an error it must
+ * send the user to the login page "/".
  */
 describe("authGuard", () => {
   let http: HttpTestingController;

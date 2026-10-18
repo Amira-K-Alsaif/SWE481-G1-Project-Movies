@@ -13,14 +13,11 @@ import scala.concurrent.Await
 import scala.concurrent.duration._
 import support._
 
-/** Integration tests of the Dashboard API with the real PostgreSQL database (Phase 3): route -> DashboardController ->
-  * EmployeeModel / XmlImportModel -> jOOQ -> PostgreSQL. The employee is classta@email.edu / classta
-  * (DB/database-schema.sql). The connection comes from DB_URL, DB_USER and DB_PASSWORD.
+/** Integration tests for the Dashboard API on the real PostgreSQL database: route, DashboardController, EmployeeModel,
+  * XmlImportModel and jOOQ. The employee is classta@email.edu / classta (DB/database-schema.sql). The database settings
+  * come from DB_URL, DB_USER and DB_PASSWORD.
   *
-  * Rows written by these tests start with "P3T" (stars, movies, genres from the forms) or "P3X" (XML import), and are
-  * deleted after each test, so the IMDb data is never changed.
-  *
-  * Until Phase 4 the endpoints answer 501, so the tests fail with "employee login must answer 200 ..., got 501".
+  * Rows written by the tests start with "P3T" (forms) or "P3X" (XML import) and are deleted after each test.
   */
 class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSteps {
 
@@ -183,6 +180,17 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
       Answer.status(b.requestJson(POST, dashStar, Json.obj("birthYear" -> 1990))) mustBe BAD_REQUEST
       count("SELECT COUNT(*) FROM stars") mustBe before
     }
+
+    "insert nothing for an invalid birth year" in asEmployee { b =>
+      import b.mat
+      val before = count("SELECT COUNT(*) FROM stars")
+      val result = b.requestJson(POST, dashStar, Json.obj("name" -> "P3T Bad Birth Year", "birthYear" -> "abc"))
+      withClue(s"expected 400 'Invalid birth year', got ${Answer.describe(result)}: ") {
+        Answer.status(result) mustBe BAD_REQUEST
+        Answer.json(result) mustBe Json.obj("error" -> "Invalid birth year")
+      }
+      count("SELECT COUNT(*) FROM stars") mustBe before
+    }
   }
 
   "POST /api/v1/dashboard/movie with the real database" must {
@@ -237,29 +245,39 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with A
       }
     }
 
-    "answer 409 for a movie that already exists and keep a single row" in asEmployee { b =>
+    "answer 409 'Movie already exists' for a duplicate movie and store nothing new" in asEmployee { b =>
       import b.mat
       Answer.status(b.requestJson(POST, dashMovie, movie("P3T Movie Twice", "P3T Twice Star", "Drama"))) mustBe OK
-      val again = b.requestJson(POST, dashMovie, movie("P3T Movie Twice", "P3T Twice Star", "Drama"))
-      Answer.status(again) mustBe CONFLICT
-      Answer.json(again) mustBe Json.obj("error" -> "Movie already exists")
-      count(
-        "SELECT COUNT(*) FROM movies WHERE title = 'P3T Movie Twice' AND year = 2010 AND director = 'P3T Director'"
-      ) mustBe 1
-    }
-
-    "answer 409 for a movie of the IMDb data (Match Point, 2005, Woody Allen)" in asEmployee { b =>
-      import b.mat
-      val body = Json.obj(
+      val imdbMovie = Json.obj(
         "title"     -> "Match Point",
         "year"      -> 2005,
         "director"  -> "Woody Allen",
         "starName"  -> "P3T Never Created",
         "genreName" -> "P3T Never Created"
       )
-      Answer.status(b.requestJson(POST, dashMovie, body)) mustBe CONFLICT
-      count("SELECT COUNT(*) FROM movies WHERE title = 'Match Point'") mustBe 1
-      count("SELECT COUNT(*) FROM stars WHERE name = 'P3T Never Created'") mustBe 0
+      eachCase(
+        "movie added twice from the dashboard" -> movie("P3T Movie Twice", "P3T Second Star", "Drama"),
+        "movie of the IMDb data (Match Point, 2005, Woody Allen)" -> imdbMovie
+      ) { body =>
+        val title    = (body \ "title").as[String]
+        val year     = (body \ "year").as[Int]
+        val director = (body \ "director").as[String]
+        val star     = (body \ "starName").as[String]
+        val result   = b.requestJson(POST, dashMovie, body)
+        withClue(s"expected 409 'Movie already exists', got ${Answer.describe(result)}: ") {
+          Answer.status(result) mustBe CONFLICT
+          Answer.json(result) mustBe Json.obj("error" -> "Movie already exists")
+        }
+        withClue(s"exactly one movie '$title' ($year, $director) must exist: ") {
+          count(
+            "SELECT COUNT(*) FROM movies WHERE title = ? AND year = CAST(? AS INTEGER) AND director = ?",
+            title,
+            year.toString,
+            director
+          ) mustBe 1
+        }
+        count("SELECT COUNT(*) FROM stars WHERE name = ?", star) mustBe 0
+      }
     }
 
     "insert nothing for an invalid year or a missing field" in asEmployee { b =>
