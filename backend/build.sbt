@@ -33,12 +33,12 @@ jooqCodegen := {
     .resolve()
 
   def confRequired(path: String): String =
-  if (appConf.hasPath(path)) appConf.getString(path)
-  else sys.error(s"Missing '$path' in conf/application.conf. Set DB_URL, DB_USER and DB_PASSWORD in backend/.env")
+    if (appConf.hasPath(path)) appConf.getString(path)
+    else sys.error(s"Missing '$path' in conf/application.conf. Set DB_URL, DB_USER and DB_PASSWORD in backend/.env")
 
-val dbUrl      = confRequired("db.default.url")
-val dbUser     = confRequired("db.default.username")
-val dbPassword = confRequired("db.default.password")
+  val dbUrl      = confRequired("db.default.url")
+  val dbUser     = confRequired("db.default.username")
+  val dbPassword = confRequired("db.default.password")
 
   val xml = s"""
     <configuration>
