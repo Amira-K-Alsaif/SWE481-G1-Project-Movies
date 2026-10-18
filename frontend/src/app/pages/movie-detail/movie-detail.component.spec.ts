@@ -8,9 +8,7 @@ import { CartService } from "../../services/cart.service";
 import { MATCH_POINT } from "../../../testing/movie-fixtures";
 
 /**
- * Unit tests for the movie detail page. MovieService and CartService are spies.
- * There is one test per function of the page; each test goes through all the
- * cases of that function.
+ * Tests the movie page, with MovieService and CartService as spies. One test per function.
  */
 describe("MovieDetailComponent", () => {
   let fixture: ComponentFixture<MovieDetailComponent>;

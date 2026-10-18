@@ -15,13 +15,8 @@ import scala.concurrent.Future
 import support._
 import support.MovieAssertions.expectJson
 
-/** Unit tests for MovieController (Phase 3, backend unit tests).
-  *
-  * The controller is created with in-memory fake models, so no database is needed. There is one test per controller
-  * function; each test goes through all the cases of that function (success, missing or empty input, unknown id,
-  * defaults, paging). If one case fails the whole test fails, and the message says which case it was.
-  *
-  * Until Phase 4 every endpoint answers 501 Not Implemented, so the tests fail with "... must answer 200, got 501".
+/** Tests MovieController with fake models, so no database is needed. One test per controller function, with all its
+  * cases inside. They fail with 501 until the controller is written.
   */
 class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
 

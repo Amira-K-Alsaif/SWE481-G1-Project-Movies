@@ -15,10 +15,8 @@ import { environment } from "../../environments/environment";
 import { MARLON_BRANDO, MATCH_POINT } from "../../testing/movie-fixtures";
 
 /**
- * Integration tests: the Movies pages work together with the real MovieService.
- * Only the network is replaced (HttpTestingController), so each test checks the
- * whole path: the page asks the service, the service sends the right HTTP
- * request, and the page shows the answer.
+ * The movie pages with the real MovieService. Only the network is faked,
+ * so each test follows a request from the page to the service and back.
  */
 describe("Movies pages with the real MovieService", () => {
   const api = `${environment.backendBaseUrl}/api/v1/movie`;

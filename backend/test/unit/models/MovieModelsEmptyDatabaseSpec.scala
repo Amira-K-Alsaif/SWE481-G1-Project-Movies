@@ -6,11 +6,8 @@ import org.jooq.impl.DSL
 import org.jooq.tools.jdbc.{MockConnection, MockDataProvider, MockExecuteContext, MockResult}
 import org.scalatestplus.play.PlaySpec
 
-/** Unit tests for MovieModel, StarModel and GenreModel (Phase 3, backend unit tests).
-  *
-  * The database is replaced by jOOQ's MockConnection. There is one test per model function. The tests describe how the
-  * models behave when the database holds nothing that matches: no movie/star is found, lists are empty and counts are
-  * zero. Until Phase 4 every model method throws NotImplementedError("not implemented yet").
+/** Tests the Movie, Star and Genre models against a mocked empty database. One test per function. They fail until the
+  * models are written.
   */
 class MovieModelsEmptyDatabaseSpec extends PlaySpec {
 

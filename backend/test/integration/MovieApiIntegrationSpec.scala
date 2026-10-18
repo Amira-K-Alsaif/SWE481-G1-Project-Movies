@@ -7,15 +7,8 @@ import play.api.test.Helpers._
 import support.ApiClient
 import support.MovieAssertions.expectJson
 
-/** Integration tests for the Movies API (Phase 3).
-  *
-  * The whole application is started (router, controller, model, jOOQ) and the requests go to the real PostgreSQL
-  * database loaded with DB/database-schema.sql and DB/data-loading.sql. The expected values are real facts of that
-  * dataset (9052 movies, 23 genres, ...).
-  *
-  * There is one test per endpoint; each test goes through all the cases of that endpoint. The database settings come
-  * from DB_DRIVER, DB_URL, DB_USER and DB_PASSWORD (backend/.env locally, workflow variables in CI). Until Phase 4 the
-  * endpoints answer 501, so the tests fail with "... must answer 200, got 501".
+/** Runs the whole app against the real database (the DB_* settings from backend/.env). One test per endpoint. They fail
+  * with 501 until the endpoints are written.
   */
 class MovieApiIntegrationSpec extends PlaySpec with GuiceOneAppPerSuite {
 

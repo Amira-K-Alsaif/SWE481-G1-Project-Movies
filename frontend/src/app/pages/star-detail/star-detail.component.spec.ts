@@ -7,9 +7,7 @@ import { AuthService } from "../../services/auth.service";
 import { MARLON_BRANDO } from "../../../testing/movie-fixtures";
 
 /**
- * Unit tests for the star detail page. MovieService is a spy. There is one test
- * per function of the page; each test goes through all the cases of that
- * function.
+ * Tests the star page, with MovieService as a spy. One test per function.
  */
 describe("StarDetailComponent", () => {
   let fixture: ComponentFixture<StarDetailComponent>;

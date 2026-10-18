@@ -15,9 +15,7 @@ interface Page {
 }
 
 /**
- * Unit tests for the movie list page. The backend is replaced by a spy on
- * MovieService. There is one test per function of the page; each test goes
- * through all the cases of that function.
+ * Tests the movie list page, with MovieService as a spy. One test per function.
  */
 describe("MovieListComponent", () => {
   let fixture: ComponentFixture<MovieListComponent>;

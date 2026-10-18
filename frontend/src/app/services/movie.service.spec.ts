@@ -13,9 +13,7 @@ import {
 } from "../../testing/movie-fixtures";
 
 /**
- * Unit tests for MovieService. There is one test per method; each test goes
- * through all the cases of that method (default values, given values, errors).
- * Every method must call the documented `/api/v1/movie/...` endpoint.
+ * Tests MovieService, one test per method. Each one checks the URL, method and body it sends.
  */
 describe("MovieService", () => {
   const api = `${environment.backendBaseUrl}/api/v1/movie`;
