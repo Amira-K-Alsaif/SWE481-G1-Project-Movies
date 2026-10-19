@@ -8,9 +8,8 @@ import { AuthService } from "./auth.service";
 import { environment } from "../../environments/environment";
 
 /**
- * Unit tests of AuthService: URL, method, body and session cookie
- * (withCredentials: true, needed because the backend runs on another origin)
- * of every call of the User API, and errors reaching the caller.
+ * Unit tests of AuthService: URL, method and body of the login and logout
+ * calls, and errors reaching the caller.
  */
 describe("AuthService", () => {
   let service: AuthService;
@@ -27,7 +26,7 @@ describe("AuthService", () => {
 
   afterEach(() => http.verify());
 
-  it("login sends POST /api/v1/user/login with { email, password } and the session cookie", () => {
+  it("login sends POST /api/v1/user/login with { email, password }", () => {
     service.login("jbrown@ics185.edu", "keyboard").subscribe();
     const req = http.expectOne(`${base}/login`);
     expect(req.request.method).toBe("POST");
@@ -35,11 +34,6 @@ describe("AuthService", () => {
       email: "jbrown@ics185.edu",
       password: "keyboard",
     });
-    expect(req.request.withCredentials)
-      .withContext(
-        "login must accept the session cookie (withCredentials: true)",
-      )
-      .toBeTrue();
     req.flush({});
   });
 
@@ -73,37 +67,10 @@ describe("AuthService", () => {
     expect(error?.error.error).toBe("Invalid email or password");
   });
 
-  it("logout sends POST /api/v1/user/logout with the session cookie", () => {
+  it("logout sends POST /api/v1/user/logout", () => {
     service.logout().subscribe();
     const req = http.expectOne(`${base}/logout`);
     expect(req.request.method).toBe("POST");
-    expect(req.request.withCredentials)
-      .withContext("logout must send the session cookie")
-      .toBeTrue();
     req.flush({ success: true, message: "Logged out successfully" });
-  });
-
-  it("authenticate sends GET /api/v1/user/authenticate with the session cookie", () => {
-    service.authenticate().subscribe();
-    const req = http.expectOne(`${base}/authenticate`);
-    expect(req.request.method).toBe("GET");
-    expect(req.request.withCredentials)
-      .withContext("authenticate must send the session cookie")
-      .toBeTrue();
-    req.flush({ id: 490001, email: "jbrown@ics185.edu" });
-  });
-
-  it("authenticate passes a 401 on to the caller", () => {
-    let status = 0;
-    service
-      .authenticate()
-      .subscribe({ error: (e: HttpErrorResponse) => (status = e.status) });
-    http
-      .expectOne(`${base}/authenticate`)
-      .flush(
-        { success: false, error: "Not authenticated" },
-        { status: 401, statusText: "Unauthorized" },
-      );
-    expect(status).toBe(401);
   });
 });

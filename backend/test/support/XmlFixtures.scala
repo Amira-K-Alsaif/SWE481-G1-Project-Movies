@@ -78,9 +78,7 @@ object XmlFixtures {
   val newStarNames: Set[String] = Set("P3X Actor One", "P3X Actor Two")
   val newGenreName: String      = "P3X Genre"
 
-  /** Valid XML with two inconsistent films: P3X0004 has no title, P3X0005 has the year "19xx". The import must go on:
-    * P3X0001 is inserted and the two bad films are reported as errors.
-    */
+  /** Valid XML with two inconsistent films: P3X0004 has no title, P3X0005 has the year "19xx". */
   val inconsistentMains: String = mains(
     director,
     film("P3X0001", Some("P3X Movie One"), "2001", director, "Drama"),
@@ -88,9 +86,20 @@ object XmlFixtures {
     film("P3X0005", Some("P3X Movie Five"), "19xx", director, "Drama")
   )
 
-  val inconsistentActors: String = actors(actor("P3X Actor One", Some("1970")))
+  /** One valid actor, and P3X Actor Bad Dob with the birth date "n.a.". */
+  val inconsistentActors: String = actors(
+    actor("P3X Actor One", Some("1970")),
+    actor("P3X Actor Bad Dob", Some("n.a."))
+  )
 
-  val inconsistentCasts: String = casts(director, cast("P3X0001", "P3X Movie One", "P3X Actor One"))
+  /** One valid cast line, one with an actor that is in no actors file, and one with a film id that is in no mains file.
+    */
+  val inconsistentCasts: String = casts(
+    director,
+    cast("P3X0001", "P3X Movie One", "P3X Actor One"),
+    cast("P3X0001", "P3X Movie One", "P3X Actor Missing"),
+    cast("P3X9999", "P3X Movie Missing", "P3X Actor One")
+  )
 
   /** Not well-formed: the tags are never closed. */
   val malformed: String = """<?xml version="1.0"?><movies><directorfilms><director><dirname>P3X"""

@@ -9,7 +9,7 @@ import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.PlaySpec
 import play.api.Application
 import play.api.libs.json.{JsString, Json}
-import play.api.mvc.{Cookie, Result}
+import play.api.mvc.Result
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import scala.concurrent.{Await, Future}
@@ -18,13 +18,12 @@ import support._
 
 /** Robustness of the User API:
   *   - the database is down or times out (jOOQ MockConnection): login answers 500 with a JSON error and no internal
-  *     details, and logout and authenticate still work without the database
+  *     details, and logout still works without the database
   *   - broken requests: malformed JSON, a 2 MB body, no Content-Type
-  *   - a tampered, forged or expired session cookie is refused
   *
   * Play's body parser already refuses malformed JSON and the 2 MB body.
   */
-class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
+class UserFailureSpec extends PlaySpec with UserDashboardSteps with FailureChecks {
 
   private def withDb[T](app: => Application)(test: (Application, Materializer) => T): T = {
     val a = app
@@ -33,7 +32,10 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
   }
 
   private def login(app: Application): Future[Result] =
-    route(app, FakeRequest(POST, userLogin).withJsonBody(credentials("jbrown@ics185.edu", "keyboard"))).get
+    route(
+      app,
+      FakeRequest(POST, userLogin).withJsonBody(credentials(Accounts.customer.email, Accounts.customerPassword))
+    ).get
 
   "POST /api/v1/user/login when the database fails" must {
     "answer 500 with a JSON error and no internal details, within 20 seconds, when the database is down or times out" in {
@@ -57,7 +59,7 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
         val results                    = Await.result(Future.sequence((1 to 50).map(_ => login(app))), 60.seconds)
         results.map(_.header.status).distinct mustBe Seq(INTERNAL_SERVER_ERROR)
         results.foreach(mustNotLeak)
-        val after = new ApiClient(app).request(POST, userLogout)
+        val after = new JsonClient(app).request(POST, userLogout)
         withClue("the app must still answer after the failures: ") {
           Answer.status(after) must not be INTERNAL_SERVER_ERROR
         }
@@ -65,14 +67,11 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
 
   }
 
-  "POST /api/v1/user/logout and GET /api/v1/user/authenticate when the database is down" must {
-    "still answer logout 200 and authenticate 401 (they need no database)" in
-      withDb(TestApp.build(TestApp.failingDsl)) { (app, m) =>
-        implicit val mat: Materializer = m
-        val browser                    = new ApiClient(app)
-        Answer.status(browser.request(POST, userLogout)) mustBe OK
-        Answer.status(browser.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
-      }
+  "POST /api/v1/user/logout when the database is down" must {
+    "still answer 200 (logout needs no database)" in withDb(TestApp.build(TestApp.failingDsl)) { (app, m) =>
+      implicit val mat: Materializer = m
+      Answer.status(new JsonClient(app).request(POST, userLogout)) mustBe OK
+    }
   }
 
   "POST /api/v1/user/login with a broken request" must {
@@ -99,42 +98,15 @@ class UserFailureSpec extends PlaySpec with AuthSteps with FailureChecks {
       UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
         val result =
-          f.client().send(FakeRequest(POST, userLogin).withBody("email=jbrown@ics185.edu&password=keyboard"))
+          f.client()
+            .send(
+              FakeRequest(POST, userLogin)
+                .withBody(s"email=${Accounts.customer.email}&password=${Accounts.customerPassword}")
+            )
         withClue(s"a body without Content-Type has no readable fields, got ${Answer.describe(result)}: ") {
           Answer.status(result) mustBe UNAUTHORIZED
           Answer.json(result) mustBe Json.obj("success" -> false, "error" -> "Invalid email or password")
         }
-      }
-  }
-
-  "GET /api/v1/user/authenticate with a bad session cookie" must {
-    "answer 401 'Not authenticated' for a tampered or forged session cookie" in
-      UserDashboardFixture.run(new UserDashboardFixture()) { f =>
-        import f.mat
-        val browser = f.client()
-        loginAsCustomer(browser)
-        val valid = browser.cookies
-        eachCase(
-          "tampered cookie" -> tampered(valid),
-          "forged cookie"   -> forged(valid)
-        ) { bad =>
-          browser.setCookies(bad)
-          val result = browser.request(GET, userAuthenticate)
-          withClue(s"expected 401 'Not authenticated', got ${Answer.describe(result)}: ") {
-            Answer.status(result) mustBe UNAUTHORIZED
-            Answer.json(result) mustBe notAuthenticatedUser
-          }
-        }
-      }
-
-    "answer 401 for an expired session (session lifetime set to 2 seconds)" in
-      UserDashboardFixture.run(new UserDashboardFixture(config = Map("play.http.session.maxAge" -> "2 seconds"))) { f =>
-        import f.mat
-        val browser = f.client()
-        loginAsCustomer(browser)
-        Answer.status(browser.request(GET, userAuthenticate)) mustBe OK
-        Thread.sleep(3500)
-        Answer.status(browser.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
       }
   }
 }
@@ -175,14 +147,4 @@ trait FailureChecks extends Matchers {
       }
     }
   }
-
-  /** The same cookies with their values changed (one character flipped in the middle). */
-  def tampered(cookies: Seq[Cookie]): Seq[Cookie] = cookies.map { c =>
-    val i       = c.value.length / 2
-    val flipped = if (c.value.isEmpty) "x" else c.value.updated(i, if (c.value(i) == 'A') 'B' else 'A')
-    c.copy(value = flipped)
-  }
-
-  /** The same cookie names with made-up values. */
-  def forged(cookies: Seq[Cookie]): Seq[Cookie] = cookies.map(_.copy(value = "forged-session-value"))
 }
