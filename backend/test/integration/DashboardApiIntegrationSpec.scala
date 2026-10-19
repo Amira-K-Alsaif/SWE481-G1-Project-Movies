@@ -149,22 +149,22 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with U
       count("SELECT COUNT(*) FROM stars WHERE name = ?", name) mustBe 1
     }
 
+    // The counts below look only at this spec's rows ("P3T", or an empty name), so stars inserted by other specs
+    // running at the same time cannot change them.
     "insert nothing for a missing name" in withCleanup { b =>
       import b.mat
-      val before = count("SELECT COUNT(*) FROM stars")
       Answer.status(b.requestJson(POST, dashStar, Json.obj("birthYear" -> 1990))) mustBe BAD_REQUEST
-      count("SELECT COUNT(*) FROM stars") mustBe before
+      count("SELECT COUNT(*) FROM stars WHERE name LIKE 'P3T%' OR name = ''") mustBe 0
     }
 
     "insert nothing for an invalid birth year" in withCleanup { b =>
       import b.mat
-      val before = count("SELECT COUNT(*) FROM stars")
       val result = b.requestJson(POST, dashStar, Json.obj("name" -> "P3T Bad Birth Year", "birthYear" -> "abc"))
       withClue(s"expected 400 'Invalid birth year', got ${Answer.describe(result)}: ") {
         Answer.status(result) mustBe BAD_REQUEST
         Answer.json(result) mustBe Json.obj("error" -> "Invalid birth year")
       }
-      count("SELECT COUNT(*) FROM stars") mustBe before
+      count("SELECT COUNT(*) FROM stars WHERE name LIKE 'P3T%'") mustBe 0
     }
   }
 
