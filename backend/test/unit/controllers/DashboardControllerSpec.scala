@@ -187,34 +187,35 @@ class DashboardControllerSpec extends PlaySpec with UserDashboardSteps {
 
   private def column(name: String, kind: String) = Json.obj("name" -> name, "type" -> kind)
 
+  /** The metadata answer as table -> its columns. The order of the tables is not part of the contract. */
+  private def byTable(json: JsValue): Map[String, JsValue] =
+    json.as[Seq[JsValue]].map(t => (t \ "table").as[String] -> (t \ "columns").get).toMap
+
   "GET /api/v1/dashboard/metadata" must {
     "answer 200 with every table and its columns and types, grouped by table" in
       UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
         val result = f.client().request(GET, dashMetadata)
-        Answer.status(result) mustBe OK
-        Answer.json(result) mustBe Json.arr(
-          Json.obj(
-            "table" -> "movies",
-            "columns" -> Json.arr(
-              column("id", "character varying"),
-              column("title", "character varying"),
-              column("year", "integer"),
-              column("director", "character varying")
-            )
+        withClue(s"expected 200 with the metadata, got ${Answer.describe(result)}: ") {
+          Answer.status(result) mustBe OK
+        }
+        val tables = Answer.json(result).as[Seq[JsValue]]
+        withClue("every table must appear exactly once: ") {
+          tables.map(t => (t \ "table").as[String]).sorted mustBe Seq("genres", "movies", "stars")
+        }
+        byTable(Answer.json(result)) mustBe Map(
+          "movies" -> Json.arr(
+            column("id", "character varying"),
+            column("title", "character varying"),
+            column("year", "integer"),
+            column("director", "character varying")
           ),
-          Json.obj(
-            "table" -> "stars",
-            "columns" -> Json.arr(
-              column("id", "character varying"),
-              column("name", "character varying"),
-              column("birthyear", "integer")
-            )
+          "stars" -> Json.arr(
+            column("id", "character varying"),
+            column("name", "character varying"),
+            column("birthyear", "integer")
           ),
-          Json.obj(
-            "table"   -> "genres",
-            "columns" -> Json.arr(column("id", "integer"), column("name", "character varying"))
-          )
+          "genres" -> Json.arr(column("id", "integer"), column("name", "character varying"))
         )
         f.employees.dataCalls mustBe List(Call("getMetadata", Nil))
       }

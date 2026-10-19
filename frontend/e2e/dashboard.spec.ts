@@ -75,8 +75,8 @@ test("journey: an employee imports XML files and sees the summary", async ({
 }) => {
   const fid = (n: number) => `P3E${run.slice(1)}${n}`; // 10 characters (movies.id)
   const mains = `<?xml version="1.0"?><movies><directorfilms><director><dirname>P3E Director</dirname></director><films>
-    <film><fid>${fid(1)}</fid><t>P3E Import One ${run}</t><year>2001</year><cats><cat>Drama</cat></cats></film>
-    <film><fid>${fid(2)}</fid><t>P3E Import Two ${run}</t><year>2002</year><cats><cat>Drama</cat></cats></film>
+    <film><fid>${fid(1)}</fid><t>P3E Import One ${run}</t><year>2001</year><dirs><dir><dirn>P3E Director</dirn></dir></dirs><cats><cat>Drama</cat></cats></film>
+    <film><fid>${fid(2)}</fid><t>P3E Import Two ${run}</t><year>2002</year><dirs><dir><dirn>P3E Director</dirn></dir></dirs><cats><cat>Drama</cat></cats></film>
     </films></directorfilms></movies>`;
   const actors = `<?xml version="1.0"?><actors><actor><stagename>P3E Import Actor ${run}</stagename><dob>1970</dob></actor></actors>`;
   const casts = `<?xml version="1.0"?><casts><dirfilms><filmc><m><f>${fid(1)}</f><t>P3E Import One ${run}</t><a>P3E Import Actor ${run}</a></m></filmc></dirfilms></casts>`;

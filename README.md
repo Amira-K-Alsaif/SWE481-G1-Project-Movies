@@ -205,7 +205,7 @@ In Phase 3 the tests are written **before** the features, so they fail on purpos
 | Unit tests | Controllers, models, services and components, one test per function or endpoint with all its input cases inside |
 | Integration tests | Backend: the API and the models with the real PostgreSQL data. Frontend: the real service with the real components (`src/app/integration/`) |
 | Stress tests | Concurrent requests, two features at the same time (`backend/test/stress/`) |
-| Robustness tests | The database fails, broken requests, bad cookies (`backend/test/robustness/`) |
+| Robustness tests | The database fails, broken requests (`backend/test/robustness/`) |
 | End-to-end tests | Playwright, a real browser with the frontend, the backend and the database (`frontend/e2e/`) |
 | Tests in separate folders by type | See the table in "Continuous integration (shared)" |
 | CI on every pull request | [`tests.yml`](.github/workflows/tests.yml), [`lint.yml`](.github/workflows/lint.yml), [`project-structure-check.yml`](.github/workflows/project-structure-check.yml) |
@@ -214,9 +214,9 @@ Results of the whole project in Phase 3 (all tests fail for the reason above, ex
 
 | Suite | Tests | Passing |
 |---|---|---|
-| Backend (`sbt test`) | 192 | 4 |
-| Frontend unit (`ng test`) | 98 | 30 |
-| End to end (`npx playwright test`) | 29 | 1 |
+| Backend (`sbt test`) | 166 | 7 |
+| Frontend unit (`ng test`) | 88 | 42 |
+| End to end (`npx playwright test`) | 27 | 2 |
 
 ### No hardcoded values in the tests and the CI
 
@@ -251,7 +251,7 @@ Test files are kept in separate folders by type:
 | End to end | none | `e2e/` |
 | Shared helpers | `support/` | `src/testing/` |
 
-**`authGuard` is not wired yet.** The guard exists (`frontend/src/app/guards/auth.guard.ts`) and has its own unit tests, but it is not attached to the customer routes (`/movies`, `/cart`, `/checkout`, ...). We left it out on purpose in Phase 3: while login is still not implemented, wiring it would send every visitor to the login page and break the pages and the tests of the other parts. It is attached in Phase 4, together with a login step in the end-to-end tests. The `employeeGuard` is already wired to `/dashboard`.
+**There are no route guards in Phase 3.** Sessions, cookies and access control (who may open which page or endpoint) belong to Phase 6, so every page and endpoint can be opened without logging in. When the guards are added in Phase 6, the end-to-end tests that open protected pages (`/movies`, `/cart`, `/checkout`, `/dashboard`, ...) will need a login step first.
 
 In unit tests there is one test per function (or per endpoint), and all the input cases of that function are inside it. When a case fails, the message starts with the name of the case, for example `valid payment: 501 was not equal to 200`.
 
@@ -431,7 +431,7 @@ Shared helpers in `backend/test/support/`:
 - `UserDashboardFakes.scala`: the fake models, the test accounts, the fixture, the login steps, `JsonClient` (sends a request through the router and waits for the answer) and `Answer` (reads the status and body).
 - `XmlFixtures.scala`: the import files.
 - `DashboardDb.scala`: real-database queries, cleanup, and failure injection.
-- `TestApp.scala` (shared with the Cart tests) builds the app on a mock database.
+- `TestApp.scala` (shared with the Cart tests) builds the app on the database it is given: an empty mock, a failing mock, or the real one.
 
 The robustness checks ("500 with no leak", a slow database) are in `backend/test/robustness/UserFailureSpec.scala` and are shared with `DashboardFailureSpec`.
 
@@ -488,11 +488,11 @@ The rows written start with `P3Q` or `P3S` and are deleted after each scenario. 
 3. **Failure in the middle of the XML import** (the same injected failure): `500`, and nothing from the files remains (no half-imported data).
 4. **Broken requests:** malformed JSON on star and movie gets `400`; a 2 MB body gets `413` or `400`; a star with no `Content-Type` gets `400 Star name is required`; a non-multipart import gets a 4xx, never a 5xx. Play's body parsers already handle malformed JSON, the 2 MB body and the non-multipart import, so those three checks pass in Phase 3.
 
-Frontend robustness is in the component specs: when the backend answers 500 or cannot be reached (timeout or network error), the page shows `Something went wrong. Please try again later.` and keeps working. An error the page does not handle fails the test with the message `the page must handle every backend error itself`.
+Frontend robustness is in the component specs: when the backend answers 500 without an error text or cannot be reached (timeout or network error), the page shows `Something went wrong. Please try again later.` and keeps working. An error the page does not handle fails the test with the message `the page must handle every backend error itself`.
 
 ### Running the User & Dashboard tests
 
-Environment variables (names only; put them in `backend/.env` locally, and they are set by the workflow in CI): `DB_DRIVER`, `DB_URL`, `DB_USER`, `DB_PASSWORD`. These are optional: `STRESS_USERS`, `STRESS_EMPLOYEES`, `STRESS_DUPLICATES`, `STRESS_IMPORT_MOVIES`, `STRESS_TARGET_MS`, `STRESS_TIMEOUT_S` for the backend, and `PLAYWRIGHT_CHROMIUM_PATH` for the end-to-end tests. The end-to-end tests read the backend URL from `frontend/src/environments/environment.ts`, the same place as the Angular app.
+Environment variables (names only; put them in `backend/.env` locally, and they are set by the workflow in CI): `DB_DRIVER`, `DB_URL`, `DB_USER`, `DB_PASSWORD`. These are optional: `STRESS_USERS`, `STRESS_EMPLOYEES`, `STRESS_DUPLICATES`, `STRESS_IMPORT_MOVIES`, `STRESS_TARGET_MS`, `STRESS_TIMEOUT_S` for the backend, and `PLAYWRIGHT_CHROMIUM_PATH` for the end-to-end tests.
 
 Backend (needs the database loaded), from `backend/`:
 

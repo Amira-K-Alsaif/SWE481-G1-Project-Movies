@@ -18,6 +18,8 @@ libraryDependencies ++= Seq(
 
 libraryDependencies += jdbc
 
+Test / parallelExecution := false
+
 lazy val jooqCodegen = taskKey[Unit]("Run jOOQ codegen")
 
 jooqCodegen := {
