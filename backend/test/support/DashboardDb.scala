@@ -37,8 +37,12 @@ object DashboardDb {
     (dsl, triggered)
   }
 
-  /** "insert into ... stars_in_movies": the last step of adding a movie or importing a cast. */
-  def isStarLinkInsert(sql: String): Boolean = sql.contains("insert") && sql.contains("stars_in_movies")
+  /** The last write of adding a movie or importing a cast: an INSERT into stars_in_movies, or a call to an add_movie
+    * stored procedure (CALL, or SELECT for a PostgreSQL function).
+    */
+  def isStarLinkWrite(sql: String): Boolean =
+    (sql.contains("insert") && sql.contains("stars_in_movies")) ||
+      """(call|select)\b[^;]*\badd_movie\b""".r.findFirstIn(sql).isDefined
 
   def queryInt(connection: Connection, sql: String, params: String*): Int = {
     val statement = connection.prepareStatement(sql)
@@ -65,9 +69,12 @@ object DashboardDb {
     queryInt(connection, "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?", table) == 1
 
   /** Deletes every movie whose id or title starts with `prefix`, every star and genre whose name starts with it, and
-    * their links. Each spec uses its own prefix, so the IMDb data is never touched.
+    * their links. The prefix must be "P3" and one capital letter (P3T, P3X, P3Q, P3S, P3R), so IMDb data is never
+    * touched.
     */
   def cleanup(connection: Connection, prefix: String): Unit = {
+    if (!prefix.matches("P3[A-Z]"))
+      throw new IllegalArgumentException(s"cleanup prefix must be P3 and one capital letter, got '$prefix'")
     val movies = "SELECT id FROM movies WHERE id LIKE ? OR title LIKE ?"
     Seq(
       s"DELETE FROM stars_in_movies WHERE movieId IN ($movies) OR starId IN (SELECT id FROM stars WHERE name LIKE ?)",

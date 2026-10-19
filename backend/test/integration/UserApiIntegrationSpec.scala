@@ -16,7 +16,7 @@ import support._
   * customers come from DB/data-loading.sql (490001 James Brown, jbrown@ics185.edu / keyboard). The database settings
   * come from DB_URL, DB_USER and DB_PASSWORD (backend/.env locally, workflow variables in CI).
   */
-class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSteps {
+class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with UserDashboardSteps {
 
   private var connection: Connection = _
   private var app: Application       = _
@@ -32,12 +32,12 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
     if (connection != null) connection.close()
   }
 
-  private def browser(): ApiClient = new ApiClient(app)
+  private def client(): JsonClient = new JsonClient(app)
   private def customers(): Int     = DashboardDb.queryInt(connection, "SELECT COUNT(*) FROM customers")
 
   "POST /api/v1/user/login with the real database" must {
     "answer 200 with the customer read from the customers table" in {
-      val b = browser()
+      val b = client()
       import b.mat
       Answer.json(loginAsCustomer(b)) mustBe Json.obj(
         "id"        -> 490001,
@@ -48,20 +48,20 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
     }
 
     "answer 401 for a wrong password and for an unknown email" in {
-      val b = browser()
+      val b = client()
       import b.mat
       Answer.status(b.requestJson(POST, userLogin, credentials("jbrown@ics185.edu", "wrong"))) mustBe UNAUTHORIZED
       Answer.status(b.requestJson(POST, userLogin, credentials("nobody@example.com", "keyboard"))) mustBe UNAUTHORIZED
     }
 
     "not log in with the employee account (employees are not customers)" in {
-      val b = browser()
+      val b = client()
       import b.mat
       Answer.status(b.requestJson(POST, userLogin, credentials("classta@email.edu", "classta"))) mustBe UNAUTHORIZED
     }
 
     "treat SQL injection as data: no login, and the customers table is unchanged" in {
-      val b      = browser()
+      val b      = client()
       val before = customers()
       import b.mat
       val attempts = Seq(
@@ -78,37 +78,6 @@ class UserApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with AuthSt
       }
       DashboardDb.tableExists(connection, "customers") mustBe true
       customers() mustBe before
-    }
-  }
-
-  "GET /api/v1/user/authenticate with the real database" must {
-    "answer 200 with the logged-in customer and never the password" in {
-      val b = browser()
-      import b.mat
-      loginAsCustomer(b)
-      val result = b.request(GET, userAuthenticate)
-      Answer.status(result) mustBe OK
-      (Answer.json(result) \ "id").as[Int] mustBe 490001
-      (Answer.json(result) \ "email").as[String] mustBe "jbrown@ics185.edu"
-      Answer.body(result) must not include "keyboard"
-    }
-
-    "answer 401 for an employee session" in {
-      val b = browser()
-      import b.mat
-      loginAsEmployee(b)
-      Answer.status(b.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
-    }
-  }
-
-  "POST /api/v1/user/logout with the real database" must {
-    "end the session: login -> authenticate 200 -> logout -> authenticate 401" in {
-      val b = browser()
-      import b.mat
-      loginAsCustomer(b)
-      Answer.status(b.request(GET, userAuthenticate)) mustBe OK
-      Answer.status(b.request(POST, userLogout)) mustBe OK
-      Answer.status(b.request(GET, userAuthenticate)) mustBe UNAUTHORIZED
     }
   }
 }

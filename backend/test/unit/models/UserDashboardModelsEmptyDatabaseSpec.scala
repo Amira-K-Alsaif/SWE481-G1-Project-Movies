@@ -5,14 +5,14 @@ import org.jooq.{DSLContext, SQLDialect}
 import org.jooq.impl.DSL
 import org.jooq.tools.jdbc.{MockConnection, MockDataProvider, MockExecuteContext, MockResult}
 import org.scalatestplus.play.PlaySpec
-import support.{Accounts, AuthSteps}
+import support.{Accounts, UserDashboardSteps}
 
 /** Unit tests for UserModel, EmployeeModel and XmlImportModel on an empty database.
   *
   * The database is replaced by jOOQ's MockConnection, which answers every query with an empty result. The tests check
   * that nothing is found and that the lists are empty.
   */
-class UserDashboardModelsEmptyDatabaseSpec extends PlaySpec with AuthSteps {
+class UserDashboardModelsEmptyDatabaseSpec extends PlaySpec with UserDashboardSteps {
 
   /** A DSLContext whose database answers every query with no rows. */
   private def emptyDatabase: DSLContext = {

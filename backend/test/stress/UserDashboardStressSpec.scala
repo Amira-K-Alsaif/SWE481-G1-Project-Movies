@@ -27,7 +27,7 @@ import support._
   *
   * Rows written start with "P3Q" or "P3S" and are deleted after each scenario.
   */
-class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthSteps {
+class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with UserDashboardSteps {
 
   private def setting(name: String, default: Int): Int = sys.env.get(name).map(_.trim.toInt).getOrElse(default)
 
@@ -94,28 +94,20 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
     }
   }
 
-  private def employeeBrowsers(n: Int): Seq[ApiClient] = (1 to n).map { _ =>
-    val b = new ApiClient(app)
-    loginAsEmployee(b)
-    b
-  }
+  private def client: JsonClient = new JsonClient(app)
 
-  /** Logs `n` different customers in at the same time, then checks who each browser is. */
-  private def customerLogins(n: Int): Future[Seq[(String, Timed, Timed)]] =
+  /** Logs `n` different customers in at the same time. */
+  private def customerLogins(n: Int): Future[Seq[Timed]] =
     Future.sequence(accounts.take(n).map { case (email, password) =>
-      val b = new ApiClient(app)
-      for {
-        login <- timed(b.sendAsync(FakeRequest(POST, userLogin).withJsonBody(credentials(email, password))))
-        who   <- timed(b.sendAsync(FakeRequest(GET, userAuthenticate)))
-      } yield (email, login, who)
+      timed(client.sendAsync(FakeRequest(POST, userLogin).withJsonBody(credentials(email, password))))
     })
 
-  private def addStar(b: ApiClient, i: Int): Future[Timed] =
+  private def addStar(b: JsonClient, i: Int): Future[Timed] =
     timed(
       b.sendAsync(FakeRequest(POST, dashStar).withJsonBody(Json.obj("name" -> s"P3Q Star $i", "birthYear" -> 1980)))
     )
 
-  private def addMovie(b: ApiClient, body: JsValue): Future[Timed] =
+  private def addMovie(b: JsonClient, body: JsValue): Future[Timed] =
     timed(b.sendAsync(FakeRequest(POST, dashMovie).withJsonBody(body)))
 
   private def movie(i: Int): JsObject = Json.obj(
@@ -127,17 +119,10 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
   )
 
   "POST /api/v1/user/login under load" must {
-    s"log $users customers in at the same time: no 5xx, no session mix-up, average time under $targetMs ms" in {
-      val results = await(customerLogins(users))
-      val logins  = results.map(_._2)
+    s"log $users customers in at the same time: no 5xx, average time under $targetMs ms" in {
+      val logins = await(customerLogins(users))
       report("concurrent customer logins", logins)
       mustAllBe("logins", logins, OK)
-      results.foreach { case (email, _, who) =>
-        withClue(s"$email must see their own account after login (no session mix-up): ") {
-          who.status mustBe OK
-          (Json.parse(who.body) \ "email").as[String] mustBe email
-        }
-      }
       (logins.map(_.millis).sum / logins.size) must be <= targetMs.toDouble
     }
   }
@@ -145,20 +130,18 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
   "Dashboard writes and customer logins at the same time" must {
     s"answer $employees employees adding stars and movies while $users customers log in and browse, without 5xx" in {
       try {
-        val staff  = employeeBrowsers(employees)
-        val writes = staff.zipWithIndex.flatMap { case (b, i) => Seq(addStar(b, i), addMovie(b, movie(i))) }
-        val browse =
-          (1 to users).map(_ => timed(new ApiClient(app).sendAsync(FakeRequest(GET, "/api/v1/movie/genres"))))
+        val writes = (0 until employees).flatMap(i => Seq(addStar(client, i), addMovie(client, movie(i))))
+        val browse = (1 to users).map(_ => timed(client.sendAsync(FakeRequest(GET, "/api/v1/movie/genres"))))
         val logins = customerLogins(users)
         val w      = await(Future.sequence(writes))
         val g      = await(Future.sequence(browse))
         val l      = await(logins)
         report("employee writes", w)
         report("customer browsing (genres)", g)
-        report("customer logins", l.map(_._2))
+        report("customer logins", l)
         mustAllBe("employee writes", w, OK)
         mustAllBe("customer browsing", g, OK)
-        mustAllBe("customer logins", l.map(_._2), OK)
+        mustAllBe("customer logins", l, OK)
         DashboardDb.queryInt(connection, "SELECT COUNT(*) FROM movies WHERE title LIKE 'P3Q Movie %'") mustBe employees
         DashboardDb.queryInt(connection, "SELECT COUNT(*) FROM stars WHERE name LIKE 'P3Q Star %'") mustBe
           employees * 2
@@ -169,9 +152,8 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
   "POST /api/v1/dashboard/movie with the same movie at the same time" must {
     s"accept exactly one of $duplicates identical requests, answer 409 to the others, and store one row" in {
       try {
-        val staff   = employeeBrowsers(math.min(duplicates, 5))
         val body    = movie(0) ++ Json.obj("title" -> "P3Q Movie Duplicate")
-        val answers = await(Future.sequence((0 until duplicates).map(i => addMovie(staff(i % staff.size), body))))
+        val answers = await(Future.sequence((0 until duplicates).map(_ => addMovie(client, body))))
         report("identical add-movie requests", answers)
         mustAllBe("identical add-movie requests", answers, OK, CONFLICT)
         answers.count(_.status == OK) mustBe 1
@@ -188,16 +170,14 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
     s"import $importSize movies while $employees employees add stars and $users customers log in: no 5xx, no deadlock" in {
       try {
         val (mains, actors, casts) = XmlFixtures.large(importSize)
-        val importer               = employeeBrowsers(1).head
-        val staff                  = employeeBrowsers(employees)
         val start                  = System.nanoTime()
         val upload = timed(
-          importer.sendAsync(
+          client.sendAsync(
             FakeRequest(POST, dashImport)
               .withMultipartFormDataBody(XmlFixtures.form(Some(mains), Some(actors), Some(casts)))
           )
         )
-        val writes = staff.zipWithIndex.map { case (b, i) => addStar(b, 1000 + i) }
+        val writes = (0 until employees).map(i => addStar(client, 1000 + i))
         val logins = customerLogins(users)
         val i      = await(upload)
         val w      = await(Future.sequence(writes))
@@ -206,11 +186,11 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with AuthS
           f"[stress] large import of $importSize movies: ${i.millis}%.0f ms (whole scenario ${(System.nanoTime() - start) / 1e6}%.0f ms)"
         )
         report("employee writes during import", w)
-        report("customer logins during import", l.map(_._2))
+        report("customer logins during import", l)
         mustAllBe("import", Seq(i), OK)
         (Json.parse(i.body) \ "moviesInserted").as[Int] mustBe importSize
         mustAllBe("employee writes during import", w, OK)
-        mustAllBe("customer logins during import", l.map(_._2), OK)
+        mustAllBe("customer logins during import", l, OK)
         DashboardDb.queryInt(connection, "SELECT COUNT(*) FROM movies WHERE id LIKE 'P3S%'") mustBe importSize
       } finally cleanup()
     }

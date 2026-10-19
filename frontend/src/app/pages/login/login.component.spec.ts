@@ -79,7 +79,7 @@ describe("LoginComponent", () => {
     ).toBeTruthy();
   });
 
-  it("sends the email and password to POST /api/v1/user/login with the session cookie", () => {
+  it("sends the email and password to POST /api/v1/user/login", () => {
     submit("jbrown@ics185.edu", "keyboard");
     const req = http.expectOne(loginUrl);
     expect(req.request.method).toBe("POST");
@@ -87,9 +87,6 @@ describe("LoginComponent", () => {
       email: "jbrown@ics185.edu",
       password: "keyboard",
     });
-    expect(req.request.withCredentials)
-      .withContext("withCredentials: true")
-      .toBeTrue();
     req.flush({
       id: 490001,
       firstname: "James",

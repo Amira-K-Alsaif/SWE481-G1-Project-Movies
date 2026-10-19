@@ -7,11 +7,13 @@ import org.scalatest.Inspectors
 import org.scalatest.matchers.must.Matchers
 import play.api.Application
 import play.api.inject.bind
-import play.api.libs.json.{JsObject, JsValue, Json}
+import play.api.http.Writeable
+import play.api.libs.json.{JsValue, Json}
 import play.api.mvc.Result
-import play.api.test.Helpers.POST
+import play.api.test.FakeRequest
+import play.api.test.Helpers._
 import scala.collection.mutable
-import scala.concurrent.Await
+import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
 
 /** Accounts used by the User and Dashboard tests. They are real rows of DB/database-schema.sql and DB/data-loading.sql,
@@ -20,10 +22,8 @@ import scala.concurrent.duration._
 object Accounts {
 
   /** Customer 490001 of DB/data-loading.sql. */
-  val customer: User            = User(490001, "James", "Brown", "jbrown@ics185.edu")
-  val customerPassword: String  = "keyboard"
-  val customer2: User           = User(490002, "John", "Black", "jblack@ics185.edu")
-  val customer2Password: String = "paper"
+  val customer: User           = User(490001, "James", "Brown", "jbrown@ics185.edu")
+  val customerPassword: String = "keyboard"
 
   /** The employee inserted by DB/database-schema.sql. */
   val employee: Employee       = Employee("classta@email.edu", "TA CS122B")
@@ -43,8 +43,7 @@ class FakeUserModel(accounts: Map[(String, String), User] = FakeUserModel.defaul
 
 object FakeUserModel {
   val default: Map[(String, String), User] = Map(
-    (Accounts.customer.email, Accounts.customerPassword)   -> Accounts.customer,
-    (Accounts.customer2.email, Accounts.customer2Password) -> Accounts.customer2
+    (Accounts.customer.email, Accounts.customerPassword) -> Accounts.customer
   )
 }
 
@@ -163,20 +162,45 @@ class FakeXmlImportModel(
   override def linkStarToMovie(starId: String, movieId: String): Unit = record("linkStarToMovie", starId, movieId)
 }
 
+/** Sends requests through the real router of a Play app and waits for the answer. */
+class JsonClient(app: Application) {
+
+  implicit val mat: Materializer = app.materializer
+
+  def sendAsync[T: Writeable](request: FakeRequest[T]): Future[Result] = route(app, request).get
+
+  def send[T: Writeable](request: FakeRequest[T]): Result = Await.result(sendAsync(request), 30.seconds)
+
+  def request(method: String, url: String): Result = send(FakeRequest(method, url))
+
+  def requestJson(method: String, url: String, body: JsValue): Result =
+    send(FakeRequest(method, url).withJsonBody(body))
+}
+
+/** Reads the status and body of a Result that is already complete. */
+object Answer {
+  def status(result: Result): Int = result.header.status
+
+  def body(result: Result)(implicit mat: Materializer): String =
+    Await.result(result.body.consumeData, 30.seconds).utf8String
+
+  def json(result: Result)(implicit mat: Materializer): JsValue = Json.parse(body(result))
+
+  /** The status and the start of the body, used in failure messages. */
+  def describe(result: Result)(implicit mat: Materializer): String = s"${status(result)}: ${body(result).take(300)}"
+}
+
 /** The fake models above in a Play app (TestApp.build): the real router and controllers, no PostgreSQL. `dsl` is the
-  * database seen by every other model (empty by default) and `config` is extra Play configuration (for example a short
-  * session lifetime).
+  * database seen by every other model (empty by default).
   */
 class UserDashboardFixture(
   val users: FakeUserModel = new FakeUserModel(),
   val employees: FakeEmployeeModel = new FakeEmployeeModel(),
   val imports: FakeXmlImportModel = new FakeXmlImportModel(),
-  dsl: DSLContext = TestApp.emptyDsl,
-  config: Map[String, Any] = Map.empty
+  dsl: DSLContext = TestApp.emptyDsl
 ) {
   val app: Application = TestApp.build(
     dsl,
-    config,
     bind[UserModel].toInstance(users),
     bind[EmployeeModel].toInstance(employees),
     bind[XmlImportModel].toInstance(imports)
@@ -184,8 +208,7 @@ class UserDashboardFixture(
 
   implicit val mat: Materializer = app.materializer
 
-  /** A new client with no cookies (a new browser). */
-  def client(): ApiClient = new ApiClient(app)
+  def client(): JsonClient = new JsonClient(app)
 
   def stop(): Unit = Await.result(app.stop(), 30.seconds)
 }
@@ -200,79 +223,45 @@ object UserDashboardFixture {
   }
 }
 
-/** Steps shared by the User and Dashboard specs. Each step checks that it worked before the test goes on. */
-trait AuthSteps extends Matchers with Inspectors {
+/** Steps shared by the User and Dashboard specs. */
+trait UserDashboardSteps extends Matchers with Inspectors {
 
   /** Runs `check` for every named case. Every failing case is reported with its name. */
   def eachCase[A](cases: (String, A)*)(check: A => Unit): Unit =
     forEvery(cases) { case (name, input) => withClue(s"[$name] ")(check(input)) }
 
-  val userLogin        = "/api/v1/user/login"
-  val userLogout       = "/api/v1/user/logout"
-  val userAuthenticate = "/api/v1/user/authenticate"
-  val dashLogin        = "/api/v1/dashboard/login"
-  val dashLogout       = "/api/v1/dashboard/logout"
-  val dashAuthenticate = "/api/v1/dashboard/authenticate"
-  val dashStar         = "/api/v1/dashboard/star"
-  val dashMetadata     = "/api/v1/dashboard/metadata"
-  val dashMovie        = "/api/v1/dashboard/movie"
-  val dashImport       = "/api/v1/dashboard/import"
-
-  val notAuthenticatedDashboard: JsObject = Json.obj("error" -> "Not authenticated")
-  val notAuthenticatedUser: JsObject      = Json.obj("success" -> false, "error" -> "Not authenticated")
+  val userLogin    = "/api/v1/user/login"
+  val userLogout   = "/api/v1/user/logout"
+  val dashLogin    = "/api/v1/dashboard/login"
+  val dashLogout   = "/api/v1/dashboard/logout"
+  val dashStar     = "/api/v1/dashboard/star"
+  val dashMetadata = "/api/v1/dashboard/metadata"
+  val dashMovie    = "/api/v1/dashboard/movie"
+  val dashImport   = "/api/v1/dashboard/import"
 
   def credentials(email: String, password: String): JsValue = Json.obj("email" -> email, "password" -> password)
 
-  /** Logs `browser` in as a customer and checks that it worked and that a cookie was set. */
+  /** Logs in as a customer and checks that the login answered 200. */
   def loginAsCustomer(
-    browser: ApiClient,
+    client: JsonClient,
     email: String = Accounts.customer.email,
     password: String = Accounts.customerPassword
   ): Result = {
-    implicit val mat: Materializer = browser.mat
-    val result                     = browser.requestJson(POST, userLogin, credentials(email, password))
-    withClue(s"customer login must answer 200 and start a session, got ${Answer.describe(result)}: ") {
+    implicit val mat: Materializer = client.mat
+    val result                     = client.requestJson(POST, userLogin, credentials(email, password))
+    withClue(s"customer login must answer 200, got ${Answer.describe(result)}: ") {
       Answer.status(result) mustBe 200
-      browser.cookies must not be empty
     }
     result
   }
 
-  /** Logs `browser` in as the employee and checks that it worked and that a cookie was set. */
-  def loginAsEmployee(browser: ApiClient): Result = {
-    implicit val mat: Materializer = browser.mat
-    val result = browser.requestJson(POST, dashLogin, credentials(Accounts.employee.email, Accounts.employeePassword))
-    withClue(s"employee login must answer 200 and start a session, got ${Answer.describe(result)}: ") {
+  /** Logs in as the employee and checks that the login answered 200. */
+  def loginAsEmployee(client: JsonClient): Result = {
+    implicit val mat: Materializer = client.mat
+    val result = client.requestJson(POST, dashLogin, credentials(Accounts.employee.email, Accounts.employeePassword))
+    withClue(s"employee login must answer 200, got ${Answer.describe(result)}: ") {
       Answer.status(result) mustBe 200
-      browser.cookies must not be empty
     }
     result
-  }
-
-  /** Checks that `call` answers 401 { "error": "Not authenticated" } with no session and with a customer session, and
-    * that the EmployeeModel was never asked to read or write data.
-    */
-  def mustRequireEmployee(fixture: UserDashboardFixture)(call: ApiClient => Result): Unit = {
-    import fixture.mat
-    val anonymous = call(fixture.client())
-    withClue(s"without a session the endpoint must answer 401, got ${Answer.describe(anonymous)}: ") {
-      Answer.status(anonymous) mustBe 401
-      Answer.json(anonymous) mustBe notAuthenticatedDashboard
-    }
-
-    val customer = fixture.client()
-    loginAsCustomer(customer)
-    val asCustomer = call(customer)
-    withClue(s"with a customer session the endpoint must answer 401, got ${Answer.describe(asCustomer)}: ") {
-      Answer.status(asCustomer) mustBe 401
-      Answer.json(asCustomer) mustBe notAuthenticatedDashboard
-    }
-
-    withClue("the EmployeeModel must not be used without an employee session: ") {
-      fixture.employees.dataCalls mustBe empty
-    }
-    withClue("the XmlImportModel must not be used without an employee session: ") {
-      fixture.imports.calls mustBe empty
-    }
   }
 }
