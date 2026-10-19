@@ -50,7 +50,7 @@ PostgreSQL
 .
 ├── .github/workflows/
 │   ├── project-structure-check.yml  # Checks required folders exist
-│   ├── lint.yml                     # Lint & format checks on every PR to main
+│   ├── lint.yml                     # Lint & format checks on every PR to main and development
 │   └── tests.yml                    # Backend, frontend and end-to-end tests on every PR
 ├── DB/
 │   ├── database-schema.sql          # Tables, keys, and the employees table
@@ -168,7 +168,7 @@ The frontend starts on `http://localhost:4200`. The backend URL is set in `src/e
 
 ## Linting & Formatting
 
-Every pull request to `main` runs the **Lint & Format** workflow ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)). A PR cannot be merged until both checks pass.
+Every pull request to `main` or `development` runs the **Lint & Format** workflow ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)). A PR cannot be merged until both checks pass.
 
 | Part | Tool | Config file |
 |---|---|---|
@@ -198,7 +198,7 @@ In VS Code, install the **Scala (Metals)** extension and click **Import build** 
 
 ## Phase 3: Overview
 
-In Phase 3 the tests are written **before** the features, so they fail on purpose until the features are implemented in Phase 4. Every failure has a clear reason (`501 Not Implemented`, or `not implemented yet` from a model), never a syntax error or a broken test. Each part of the project has its own section below.
+In Phase 3 the tests are written **before** the features, so they fail on purpose until the features are implemented in Phase 4. Every failure is caused by a missing feature, never by a syntax error or a broken test. Most messages show it directly (`501 Not Implemented`, or `not implemented yet` from a model); in a few stress and frontend tests the message shows the effect instead, for example `0 was not equal to 200` (no request succeeded) or `no button "Remove" on the page` (the cart is empty). Each part of the project has its own section below.
 
 | Requirement | Where it is done |
 |---|---|
@@ -220,8 +220,8 @@ Results of the whole project in Phase 3 (all tests fail for the reason above, ex
 
 ### No hardcoded values in the tests and the CI
 
-- **Database:** the backend tests read `DB_DRIVER`, `DB_URL`, `DB_USER` and `DB_PASSWORD` from `conf/application.conf`, which reads them from `backend/.env` (ignored by Git). `build.sbt` reads the same values for `jooqCodegen`, and stops with a clear message when one is missing. It has no default password.
-- **Backend URL:** the end-to-end tests read it from `frontend/src/environments/environment.ts` (`backendBaseUrl`), the same place as the Angular app. In CI the backend URL is the `BACKEND_URL` variable of the workflow.
+- **Database:** the backend tests read `DB_URL`, `DB_USER` and `DB_PASSWORD` from the environment variables. Locally `sbt-dotenv` loads them from `backend/.env` (ignored by Git); in CI the workflow sets them. The app started by the User & Dashboard stress test also reads them through `conf/application.conf`. `build.sbt` reads the same values for `jooqCodegen`, and stops with a clear message when one is missing. It has no default password.
+- **Backend URL:** the end-to-end tests read it from `frontend/src/environments/environment.ts` (`backendBaseUrl`), the same place as the Angular app. In CI, the `BACKEND_URL` variable of the workflow is only used to wait until the backend is ready; the tests still read the URL from `environment.ts`.
 - **Frontend URL:** `frontend/playwright.config.ts` defines it once. It can be changed with the `FRONTEND_URL` environment variable (default `http://localhost:4200`).
 - **CI:** the `psql` commands read the `PG*` variables of the workflow. The database of the CI exists only while the job runs. `config/config.example.env` and `backend/.env.example` contain placeholders only.
 
@@ -259,7 +259,7 @@ In unit tests there is one test per function (or per endpoint), and all the inpu
 
 This part covers the Movies API (8 routes). The controllers and models are still the instructor's skeleton, so **most tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass. The tests run on every pull request to `main` and `development` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 
-In Phase 3 none of the 58 Movies backend tests pass. On the frontend, 8 of the 24 unit and integration tests pass (the behavior the skeleton already has), and 1 of the 16 Movies end-to-end tests passes.
+In Phase 3 none of the 64 Movies backend tests pass. On the frontend, 8 of the 24 unit and integration tests pass (the behavior the skeleton already has), and 1 of the 16 Movies end-to-end tests passes.
 
 ### Movies test types
 
@@ -318,7 +318,7 @@ npx playwright test                                      # end to end (backend m
 
 This part covers the Cart API (`GET/POST /api/v1/cart`, `POST /api/v1/cart/checkout`, `DELETE /api/v1/cart/:movieID`, `DELETE /api/v1/cart`) and the two home routes (`GET /` and `GET /api`). The Cart controllers and models are still the instructor's skeleton, so **most Cart tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass.
 
-In Phase 3 none of the Cart backend tests pass, except the two Home tests (`GET /` and `GET /api`), and none of the Cart end-to-end tests pass. On the frontend, 9 of the 13 Cart unit and integration tests pass (the behavior the skeleton already has); the 4 that fail are the test that loads the cart on start and the 3 integration tests.
+In Phase 3 none of the Cart backend tests pass, except the two Home tests (`GET /` and `GET /api`), and none of the Cart end-to-end tests pass. On the frontend, 9 of the 13 Cart unit and integration tests pass (the behavior the skeleton already has); the 4 that fail are the test that loads the cart on start and the 3 integration tests. In a few Cart tests the message shows the effect of the missing feature and not the `501`: the stress and robustness tests fail with `0 was not equal to 200` (or 800, or 50) because no request succeeded, and the integration test that clicks Remove fails with `no button "Remove" on the page` because the cart is empty.
 
 ### Cart test types
 
