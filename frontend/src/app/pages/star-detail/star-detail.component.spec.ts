@@ -7,8 +7,7 @@ import { AuthService } from "../../services/auth.service";
 import { MARLON_BRANDO } from "../../../testing/movie-fixtures";
 
 /**
- * Unit tests for the star detail page. MovieService is a spy, so the tests
- * describe what the page must do with a star and its filmography.
+ * Tests the star page, with MovieService as a spy. One test per function.
  */
 describe("StarDetailComponent", () => {
   let fixture: ComponentFixture<StarDetailComponent>;
@@ -42,32 +41,33 @@ describe("StarDetailComponent", () => {
     component = fixture.componentInstance;
   });
 
-  it("asks the backend for the star whose id is in the URL", () => {
+  it("ngOnInit: asks the backend for the star whose id is in the URL and keeps it", () => {
     component.ngOnInit();
-    expect(movieService.getStarDetails).toHaveBeenCalledOnceWith("nm0000008");
+    expect(movieService.getStarDetails)
+      .withContext("request to the backend")
+      .toHaveBeenCalledOnceWith("nm0000008");
+    expect(component.star).withContext("star kept").toEqual(MARLON_BRANDO);
   });
 
-  it("keeps the star it received", () => {
-    component.ngOnInit();
-    expect(component.star).toEqual(MARLON_BRANDO);
-  });
-
-  it("shows the name, the birth year and the filmography as links", () => {
+  it("rendering: shows the name, the birth year and the filmography as links", () => {
     component.ngOnInit();
     // Fails here while the page never stores the star it loaded.
-    expect(component.star).toEqual(MARLON_BRANDO);
+    expect(component.star).withContext("star kept").toEqual(MARLON_BRANDO);
     if (!component.star) {
       return; // nothing to render yet, the line above already reports why
     }
 
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain("Marlon Brando");
-    expect(element.textContent).toContain("1924");
+    expect(element.textContent).withContext("name").toContain("Marlon Brando");
+    expect(element.textContent).withContext("birth year").toContain("1924");
     const hrefs = Array.from(element.querySelectorAll("a")).map((a) =>
       a.getAttribute("href"),
     );
-    expect(hrefs).toContain("/movies/tt0145937");
-    expect(hrefs).toContain("/movies/tt0227445");
+    expect(hrefs)
+      .withContext("links of the movies")
+      .toEqual(
+        jasmine.arrayContaining(["/movies/tt0145937", "/movies/tt0227445"]),
+      );
   });
 });

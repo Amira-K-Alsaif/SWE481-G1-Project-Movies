@@ -13,16 +13,10 @@ import play.api.test.Helpers._
 import play.api.test.FakeRequest
 import scala.concurrent.Future
 import support._
+import support.MovieAssertions.expectJson
 
-/** Unit tests for MovieController (Phase 3, backend unit tests).
-  *
-  * The controller is created with in-memory fake models, so no database is needed. The tests describe what each
-  * endpoint of the Movies API must answer, as documented in the Scaladoc of MovieController:
-  *   - the status code and JSON shape of every response (200, 400, 404)
-  *   - the defaults for page (1), pageSize (12), sortBy (title) and sortOrder (asc)
-  *   - the paging/sorting parameters being passed on to the model
-  *
-  * Until Phase 4 every endpoint answers 501 Not Implemented, so these tests fail with "501 was not equal to 200".
+/** Tests MovieController with fake models, so no database is needed. One test per controller function, with all its
+  * cases inside. They fail with 501 until the controller is written.
   */
 class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
 
@@ -61,209 +55,204 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
     "stars"    -> JsArray(m.stars.map(s => Json.obj("starID" -> s.starID, "name" -> s.name)))
   )
 
-  "GET /api/v1/movie/movie/:movieID (movieDetail)" must {
-    "answer 200 with the full movie" in new Fixture {
-      val result = get(controller.movieDetail("tt0416320"))
-      status(result) mustBe OK
-      contentAsJson(result) mustBe movieJson(first)
-    }
+  private def ids(json: JsValue): Seq[String] = (json \ "movies").as[Seq[JsValue]].map(m => (m \ "id").as[String])
 
-    "answer 404 with an error message when the movie does not exist" in new Fixture {
-      val result = get(controller.movieDetail("tt0000000"))
-      status(result) mustBe NOT_FOUND
-      contentAsJson(result) mustBe Json.obj("success" -> false, "error" -> "Movie not found")
+  "movieDetail (GET /api/v1/movie/movie/:movieID)" must {
+    "answer 200 with the full movie, and 404 when the movie does not exist" in {
+      val f = new Fixture()
+      withClue("existing movie: ") {
+        expectJson(get(f.controller.movieDetail("tt0416320")), OK, "movieDetail(tt0416320)") mustBe movieJson(first)
+      }
+      withClue("unknown movie: ") {
+        expectJson(get(f.controller.movieDetail("tt0000000")), NOT_FOUND, "movieDetail(tt0000000)") mustBe
+          Json.obj("success" -> false, "error" -> "Movie not found")
+      }
     }
   }
 
-  "GET /api/v1/movie/genres (getGenres)" must {
-    "answer 200 with every genre as { id, text }" in new Fixture {
-      val result = get(controller.getGenres())
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.arr(
+  "getGenres (GET /api/v1/movie/genres)" must {
+    "answer 200 with every genre as { id, text }" in {
+      val f = new Fixture()
+      expectJson(get(f.controller.getGenres()), OK, "getGenres") mustBe Json.arr(
         Json.obj("id" -> 5, "text" -> "Biography"),
         Json.obj("id" -> 6, "text" -> "Comedy")
       )
     }
   }
 
-  "GET /api/v1/movie/genre/:genre (moviesByGenre)" must {
-    "answer 200 with the first 12 movies of the genre and the total count" in new Fixture {
-      val result = get(controller.moviesByGenre("6"))
-      status(result) mustBe OK
-      val json = contentAsJson(result)
-      (json \ "totalCount").as[Int] mustBe 30
-      (json \ "movies").as[Seq[JsValue]].map(m => (m \ "id").as[String]) mustBe
-        others.sortBy(_.title).take(12).map(_.id)
-    }
-
-    "only return movies that have the genre" in new Fixture {
-      val result = get(controller.moviesByGenre("18"))
-      val json   = contentAsJson(result)
-      (json \ "totalCount").as[Int] mustBe 1
-      (json \ "movies").as[Seq[JsValue]] mustBe Seq(movieJson(first))
-    }
-
-    "pass page, pageSize, sortBy and sortOrder on to the model" in new Fixture {
-      val result =
-        get(controller.moviesByGenre("6"), "?page=2&pageSize=5&sortBy=rating&sortOrder=desc")
-      status(result) mustBe OK
-      movieModel.calls must contain(Call("findByGenreOptimized", List(6, 2, 5, "rating", "desc")))
-    }
-
-    "use page 1, 12 per page, sorted by title ascending when no paging is given" in new Fixture {
-      status(get(controller.moviesByGenre("6"))) mustBe OK
-      movieModel.calls must contain(Call("findByGenreOptimized", List(6, 1, 12, "title", "asc")))
-    }
-
-    "answer 200 with no movies for a genre without movies" in new Fixture {
-      val result = get(controller.moviesByGenre("999"))
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("movies" -> Json.arr(), "totalCount" -> 0)
-    }
-  }
-
-  "GET /api/v1/movie/title/:title (moviesByTitle)" must {
-    "answer 200 with the movies whose title starts with the letter" in new Fixture {
-      val result = get(controller.moviesByTitle("M"))
-      status(result) mustBe OK
-      val json = contentAsJson(result)
-      (json \ "totalCount").as[Int] mustBe 1
-      (json \ "movies").as[Seq[JsValue]].map(m => (m \ "title").as[String]).head mustBe "Match Point"
-    }
-
-    "pass the paging and sorting on to the model" in new Fixture {
-      status(get(controller.moviesByTitle("S"), "?page=3&pageSize=10&sortBy=title&sortOrder=desc")) mustBe OK
-      movieModel.calls must contain(Call("findByTitleOptimized", List("S", 3, 10, "title", "desc")))
-    }
-
-    "use page 1, 12 per page, sorted by title ascending when no paging is given" in new Fixture {
-      status(get(controller.moviesByTitle("S"))) mustBe OK
-      movieModel.calls must contain(Call("findByTitleOptimized", List("S", 1, 12, "title", "asc")))
-    }
-  }
-
-  "GET /api/v1/movie/star/:starID (starDetail)" must {
-    "answer 200 with the star and the filmography" in new Fixture {
-      val result = get(controller.starDetail("nm0000008"))
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj(
-        "id"        -> "nm0000008",
-        "name"      -> "Marlon Brando",
-        "birthYear" -> 1924,
-        "movies" -> Json.arr(
-          Json.obj("id" -> "tt0145937", "title" -> "Naqoyqatsi"),
-          Json.obj("id" -> "tt0227445", "title" -> "The Score")
+  "moviesByGenre (GET /api/v1/movie/genre/:genre)" must {
+    "list the movies of a genre with the total count, the default paging and the given paging" in {
+      withClue("first page of a genre: ") {
+        val f    = new Fixture()
+        val json = expectJson(get(f.controller.moviesByGenre("6")), OK, "moviesByGenre(6)")
+        (json \ "totalCount").as[Int] mustBe 30
+        ids(json) mustBe others.sortBy(_.title).take(12).map(_.id)
+        f.movieModel.calls must contain(Call("findByGenreOptimized", List(6, 1, 12, "title", "asc")))
+      }
+      withClue("only the movies that have the genre: ") {
+        val json = expectJson(get(new Fixture().controller.moviesByGenre("18")), OK, "moviesByGenre(18)")
+        (json \ "totalCount").as[Int] mustBe 1
+        (json \ "movies").as[Seq[JsValue]] mustBe Seq(movieJson(first))
+      }
+      withClue("page, pageSize, sortBy and sortOrder are passed on to the model: ") {
+        val f = new Fixture()
+        expectJson(
+          get(f.controller.moviesByGenre("6"), "?page=2&pageSize=5&sortBy=rating&sortOrder=desc"),
+          OK,
+          "moviesByGenre(6) with paging"
         )
-      )
-    }
-
-    "answer 404 with an error message when the star does not exist" in new Fixture {
-      val result = get(controller.starDetail("nm9999999"))
-      status(result) mustBe NOT_FOUND
-      contentAsJson(result) mustBe Json.obj("error" -> "Star not found")
-    }
-  }
-
-  "GET /api/v1/movie/fulltext (fullTextSearch)" must {
-    "answer 200 with the matching movies and the total count" in new Fixture {
-      val result = get(controller.fullTextSearch(), "?q=match")
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("movies" -> Json.arr(movieJson(first)), "totalCount" -> 1)
-    }
-
-    "use page 1 and 12 per page by default and pass page and pageSize on" in new Fixture {
-      status(get(controller.fullTextSearch(), "?q=synthetic")) mustBe OK
-      status(get(controller.fullTextSearch(), "?q=synthetic&page=2&pageSize=5")) mustBe OK
-      movieModel.calls must contain(Call("fullTextSearch", List("synthetic", 1, 12)))
-      movieModel.calls must contain(Call("fullTextSearch", List("synthetic", 2, 5)))
-    }
-
-    "answer 400 'Query is required' when q is missing" in new Fixture {
-      val result = get(controller.fullTextSearch())
-      status(result) mustBe BAD_REQUEST
-      contentAsJson(result) mustBe Json.obj("error" -> "Query is required")
-    }
-
-    "answer 400 'Query is required' when q is empty" in new Fixture {
-      val result = get(controller.fullTextSearch(), "?q=")
-      status(result) mustBe BAD_REQUEST
-      contentAsJson(result) mustBe Json.obj("error" -> "Query is required")
+        f.movieModel.calls must contain(Call("findByGenreOptimized", List(6, 2, 5, "rating", "desc")))
+      }
+      withClue("a genre without movies: ") {
+        expectJson(get(new Fixture().controller.moviesByGenre("999")), OK, "moviesByGenre(999)") mustBe
+          Json.obj("movies" -> Json.arr(), "totalCount" -> 0)
+      }
     }
   }
 
-  "GET /api/v1/movie/autocomplete (autocomplete)" must {
-    "answer 200 with { id, title } suggestions for a query of 3 or more characters" in new Fixture {
-      val result = get(controller.autocomplete(), "?q=mat")
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.arr(Json.obj("id" -> "tt0416320", "title" -> "Match Point"))
-    }
-
-    "answer 200 with at most 10 suggestions" in new Fixture {
-      val json = contentAsJson(get(controller.autocomplete(), "?q=syn"))
-      json.as[Seq[JsValue]].size must be <= 10
-      json.as[Seq[JsValue]] must not be empty
-    }
-
-    "answer 200 with an empty list when the query is shorter than 3 characters" in new Fixture {
-      val result = get(controller.autocomplete(), "?q=ma")
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.arr()
-    }
-
-    "not query the database when the query is shorter than 3 characters" in new Fixture {
-      status(get(controller.autocomplete(), "?q=ma")) mustBe OK
-      movieModel.calls.map(_.method) must not contain "autocomplete"
-    }
-
-    "answer 200 with an empty list when q is missing" in new Fixture {
-      val result = get(controller.autocomplete())
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.arr()
+  "moviesByTitle (GET /api/v1/movie/title/:title)" must {
+    "list the movies whose title starts with the letter, with the default paging and the given paging" in {
+      withClue("title starting with M: ") {
+        val json = expectJson(get(new Fixture().controller.moviesByTitle("M")), OK, "moviesByTitle(M)")
+        (json \ "totalCount").as[Int] mustBe 1
+        (json \ "movies").as[Seq[JsValue]].map(m => (m \ "title").as[String]) mustBe Seq("Match Point")
+      }
+      withClue("default paging: ") {
+        val f = new Fixture()
+        expectJson(get(f.controller.moviesByTitle("S")), OK, "moviesByTitle(S)")
+        f.movieModel.calls must contain(Call("findByTitleOptimized", List("S", 1, 12, "title", "asc")))
+      }
+      withClue("paging and sorting are passed on to the model: ") {
+        val f = new Fixture()
+        expectJson(
+          get(f.controller.moviesByTitle("S"), "?page=3&pageSize=10&sortBy=title&sortOrder=desc"),
+          OK,
+          "moviesByTitle(S) with paging"
+        )
+        f.movieModel.calls must contain(Call("findByTitleOptimized", List("S", 3, 10, "title", "desc")))
+      }
     }
   }
 
-  "POST /api/v1/movie/search (search)" must {
-    def post(fixture: Fixture, search: JsObject): Future[Result] =
-      fixture.controller.search()(FakeRequest(POST, "/x").withJsonBody(Json.obj("search" -> search)))
-
-    "answer 200 with the movies matching the criteria and the total count" in new Fixture {
-      val result = post(this, Json.obj("title" -> "Match", "year" -> 2005, "director" -> "Woody", "star" -> "Scarlett"))
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("movies" -> Json.arr(movieJson(first)), "totalCount" -> 1)
+  "starDetail (GET /api/v1/movie/star/:starID)" must {
+    "answer 200 with the star and the filmography, and 404 when the star does not exist" in {
+      val f = new Fixture()
+      withClue("existing star: ") {
+        expectJson(get(f.controller.starDetail("nm0000008")), OK, "starDetail(nm0000008)") mustBe Json.obj(
+          "id"        -> "nm0000008",
+          "name"      -> "Marlon Brando",
+          "birthYear" -> 1924,
+          "movies" -> Json.arr(
+            Json.obj("id" -> "tt0145937", "title" -> "Naqoyqatsi"),
+            Json.obj("id" -> "tt0227445", "title" -> "The Score")
+          )
+        )
+      }
+      withClue("unknown star: ") {
+        expectJson(get(f.controller.starDetail("nm9999999")), NOT_FOUND, "starDetail(nm9999999)") mustBe
+          Json.obj("error" -> "Star not found")
+      }
     }
+  }
 
-    "answer 200 with no movies when nothing matches" in new Fixture {
-      val result = post(this, Json.obj("title" -> "no such title"))
-      status(result) mustBe OK
-      contentAsJson(result) mustBe Json.obj("movies" -> Json.arr(), "totalCount" -> 0)
+  "fullTextSearch (GET /api/v1/movie/fulltext)" must {
+    "answer with the matching movies and the paging, and 400 when the query is missing or empty" in {
+      withClue("matching movies: ") {
+        val json = expectJson(get(new Fixture().controller.fullTextSearch(), "?q=match"), OK, "fullTextSearch(match)")
+        json mustBe Json.obj("movies" -> Json.arr(movieJson(first)), "totalCount" -> 1)
+      }
+      withClue("default paging and given paging: ") {
+        val f = new Fixture()
+        expectJson(get(f.controller.fullTextSearch(), "?q=synthetic"), OK, "fullTextSearch(synthetic)")
+        expectJson(
+          get(f.controller.fullTextSearch(), "?q=synthetic&page=2&pageSize=5"),
+          OK,
+          "fullTextSearch(synthetic) with paging"
+        )
+        f.movieModel.calls must contain(Call("fullTextSearch", List("synthetic", 1, 12)))
+        f.movieModel.calls must contain(Call("fullTextSearch", List("synthetic", 2, 5)))
+      }
+      withClue("missing query: ") {
+        expectJson(get(new Fixture().controller.fullTextSearch()), BAD_REQUEST, "fullTextSearch()") mustBe
+          Json.obj("error" -> "Query is required")
+      }
+      withClue("empty query: ") {
+        expectJson(get(new Fixture().controller.fullTextSearch(), "?q="), BAD_REQUEST, "fullTextSearch(q=)") mustBe
+          Json.obj("error" -> "Query is required")
+      }
     }
+  }
 
-    "pass the criteria, paging and sorting on to the model" in new Fixture {
-      val body = Json.obj(
-        "title"     -> "Match",
-        "year"      -> 2005,
-        "director"  -> "Woody",
-        "star"      -> "Scarlett",
-        "page"      -> 2,
-        "pageSize"  -> 5,
-        "sortBy"    -> "rating",
-        "sortOrder" -> "desc"
-      )
-      status(post(this, body)) mustBe OK
-      movieModel.calls must contain(
-        Call("search", List("Match", Some(2005), "Woody", "Scarlett", 2, 5, "rating", "desc"))
-      )
+  "autocomplete (GET /api/v1/movie/autocomplete)" must {
+    "suggest titles for 3 or more characters, and answer an empty list for a short or missing query" in {
+      withClue("3 or more characters: ") {
+        expectJson(get(new Fixture().controller.autocomplete(), "?q=mat"), OK, "autocomplete(mat)") mustBe
+          Json.arr(Json.obj("id" -> "tt0416320", "title" -> "Match Point"))
+      }
+      withClue("at most 10 suggestions: ") {
+        val suggestions = expectJson(get(new Fixture().controller.autocomplete(), "?q=syn"), OK, "autocomplete(syn)")
+          .as[Seq[JsValue]]
+        suggestions must not be empty
+        suggestions.size must be <= 10
+      }
+      withClue("shorter than 3 characters: ") {
+        val f = new Fixture()
+        expectJson(get(f.controller.autocomplete(), "?q=ma"), OK, "autocomplete(ma)") mustBe Json.arr()
+        f.movieModel.calls.map(_.method) must not contain "autocomplete"
+      }
+      withClue("missing query: ") {
+        expectJson(get(new Fixture().controller.autocomplete()), OK, "autocomplete()") mustBe Json.arr()
+      }
     }
+  }
 
-    "ignore the criteria that are left out and use the default paging" in new Fixture {
-      status(post(this, Json.obj("title" -> "Match"))) mustBe OK
-      movieModel.calls must contain(Call("search", List("Match", None, "", "", 1, 12, "title", "asc")))
-    }
+  "search (POST /api/v1/movie/search)" must {
+    def post(f: Fixture, search: JsObject): Future[Result] =
+      f.controller.search()(FakeRequest(POST, "/x").withJsonBody(Json.obj("search" -> search)))
 
-    "return every movie, one page at a time, when no criteria are given" in new Fixture {
-      val json = contentAsJson(post(this, Json.obj()))
-      (json \ "totalCount").as[Int] mustBe allMovies.size
-      (json \ "movies").as[Seq[JsValue]].size mustBe 12
+    "answer with the movies matching the criteria, pass the criteria on, and use the defaults for what is left out" in {
+      withClue("all criteria: ") {
+        val json = expectJson(
+          post(
+            new Fixture(),
+            Json.obj("title" -> "Match", "year" -> 2005, "director" -> "Woody", "star" -> "Scarlett")
+          ),
+          OK,
+          "search with all criteria"
+        )
+        json mustBe Json.obj("movies" -> Json.arr(movieJson(first)), "totalCount" -> 1)
+      }
+      withClue("nothing matches: ") {
+        expectJson(post(new Fixture(), Json.obj("title" -> "no such title")), OK, "search(no such title)") mustBe
+          Json.obj("movies" -> Json.arr(), "totalCount" -> 0)
+      }
+      withClue("criteria, paging and sorting are passed on to the model: ") {
+        val f = new Fixture()
+        val body = Json.obj(
+          "title"     -> "Match",
+          "year"      -> 2005,
+          "director"  -> "Woody",
+          "star"      -> "Scarlett",
+          "page"      -> 2,
+          "pageSize"  -> 5,
+          "sortBy"    -> "rating",
+          "sortOrder" -> "desc"
+        )
+        expectJson(post(f, body), OK, "search with paging")
+        f.movieModel.calls must contain(
+          Call("search", List("Match", Some(2005), "Woody", "Scarlett", 2, 5, "rating", "desc"))
+        )
+      }
+      withClue("criteria left out use the default paging: ") {
+        val f = new Fixture()
+        expectJson(post(f, Json.obj("title" -> "Match")), OK, "search(title only)")
+        f.movieModel.calls must contain(Call("search", List("Match", None, "", "", 1, 12, "title", "asc")))
+      }
+      withClue("no criteria returns every movie, one page at a time: ") {
+        val json = expectJson(post(new Fixture(), Json.obj()), OK, "search with no criteria")
+        (json \ "totalCount").as[Int] mustBe allMovies.size
+        ids(json).size mustBe 12
+      }
     }
   }
 }

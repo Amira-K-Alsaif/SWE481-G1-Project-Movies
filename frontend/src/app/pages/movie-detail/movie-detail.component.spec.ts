@@ -8,8 +8,7 @@ import { CartService } from "../../services/cart.service";
 import { MATCH_POINT } from "../../../testing/movie-fixtures";
 
 /**
- * Unit tests for the movie detail page. MovieService and CartService are spies,
- * so the tests describe what the page must show and do with a movie.
+ * Tests the movie page, with MovieService and CartService as spies. One test per function.
  */
 describe("MovieDetailComponent", () => {
   let fixture: ComponentFixture<MovieDetailComponent>;
@@ -52,39 +51,36 @@ describe("MovieDetailComponent", () => {
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? "";
 
-  it("asks the backend for the movie whose id is in the URL", () => {
+  it("ngOnInit: asks the backend for the movie whose id is in the URL and keeps it", () => {
     create();
-    expect(movieService.getMovieDetails).toHaveBeenCalledOnceWith("tt0416320");
+    expect(movieService.getMovieDetails)
+      .withContext("request to the backend")
+      .toHaveBeenCalledOnceWith("tt0416320");
+    expect(component.movie).withContext("movie kept").toEqual(MATCH_POINT);
   });
 
-  it("keeps the movie it received", () => {
+  it("rendering: shows title, year, rating and director, and links every star to /stars/:id", () => {
     create();
-    expect(component.movie).toEqual(MATCH_POINT);
+    expect(text()).withContext("title").toContain("Match Point");
+    expect(text()).withContext("year").toContain("2005");
+    expect(text()).withContext("rating").toContain("7.7");
+    expect(text()).withContext("director").toContain("Woody Allen");
+    const hrefs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll("a"),
+    ).map((a) => a.getAttribute("href"));
+    expect(hrefs)
+      .withContext("links of the stars")
+      .toEqual(
+        jasmine.arrayContaining(["/stars/nm0328828", "/stars/nm0424060"]),
+      );
   });
 
-  it("shows title, year, rating and director", () => {
-    create();
-    expect(text()).toContain("Match Point");
-    expect(text()).toContain("2005");
-    expect(text()).toContain("7.7");
-    expect(text()).toContain("Woody Allen");
-  });
-
-  it("lists the genre names separated by commas", () => {
+  it("genreNames: lists the genre names separated by commas", () => {
     create();
     expect(component.genreNames).toBe("Romance, Drama, Thriller");
   });
 
-  it("links every star to /stars/:id", () => {
-    create();
-    const hrefs = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll("a"),
-    ).map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/stars/nm0328828");
-    expect(hrefs).toContain("/stars/nm0424060");
-  });
-
-  it("adds this movie to the cart", () => {
+  it("addToCart: adds this movie to the cart", () => {
     create();
     component.movie = MATCH_POINT;
     component.addToCart();

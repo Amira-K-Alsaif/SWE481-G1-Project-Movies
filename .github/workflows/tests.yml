@@ -4,11 +4,20 @@ on:
   pull_request:
     branches: [main, development]
 
+# Temporary database used only while CI runs. It is deleted afterwards,
+# so this password is not a real secret.
 env:
   DB_DRIVER: org.postgresql.Driver
   DB_URL: jdbc:postgresql://localhost:5432/moviedb
   DB_USER: postgres
   DB_PASSWORD: postgres
+  # psql reads these by itself
+  PGHOST: localhost
+  PGPORT: "5432"
+  PGDATABASE: moviedb
+  PGUSER: postgres
+  PGPASSWORD: postgres
+  BACKEND_URL: http://localhost:9000
 
 jobs:
   backend:
@@ -31,8 +40,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Load the database
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/database-schema.sql
-          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/data-loading.sql
+          psql -f DB/database-schema.sql
+          psql -f DB/data-loading.sql
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -79,8 +88,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Load the database
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/database-schema.sql
-          psql "postgresql://postgres:postgres@localhost:5432/moviedb" -f DB/data-loading.sql
+          psql -f DB/database-schema.sql
+          psql -f DB/data-loading.sql
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -97,7 +106,7 @@ jobs:
         run: |
           nohup sbt run > ../backend.log 2>&1 &
           for i in $(seq 1 90); do
-            curl -s http://localhost:9000/api/v1/movie/genres > /dev/null && exit 0
+            curl -s "$BACKEND_URL/api/v1/movie/genres" > /dev/null && exit 0
             sleep 5
           done
           echo "Backend did not start"; cat ../backend.log; exit 1

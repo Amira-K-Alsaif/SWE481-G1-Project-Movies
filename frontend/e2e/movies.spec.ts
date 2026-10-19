@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { environment } from "../src/environments/environment";
 
 /**
  * End-to-end scenarios for the Movies feature. They need the real backend and
@@ -9,7 +10,7 @@ import { expect, test } from "@playwright/test";
  *   - star  nm0000008  "Marlon Brando", born 1924, in "Naqoyqatsi" and "The Score"
  *   - genre 2 "Adult" has exactly 7 movies
  */
-const BACKEND = process.env["BACKEND_URL"] ?? "http://localhost:9000";
+const BACKEND = environment.backendBaseUrl;
 
 /** Links on the movie list that open a movie page, one per movie card. */
 const MOVIE_LINKS = 'a[href^="/movies/tt"]';

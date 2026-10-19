@@ -28,34 +28,22 @@ describe("CartComponent", () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  it("asks the backend for the cart when it starts (GET /api/v1/cart)", () => {
+  it("ngOnInit: asks the backend for the cart (GET /api/v1/cart), keeps its movies in cartItems and shows their titles", () => {
     fixture.detectChanges();
     const calls = http.match((r) => r.url === cartUrl && r.method === "GET");
-    expect(calls.length).toBe(1);
-  });
+    expect(calls.length).withContext("GET /api/v1/cart requests").toBe(1);
 
-  it("keeps the movies returned by the backend in cartItems", () => {
-    fixture.detectChanges();
-    http
-      .match((r) => r.url === cartUrl && r.method === "GET")
-      .forEach((c) =>
-        c.flush({ cart: [{ movieId: "tt1375666", title: "Inception" }] }),
-      );
-    expect(component.cartItems.length).toBe(1);
-    expect(component.cartItems[0].title).toBe("Inception");
-  });
-
-  it("shows the title of each movie of the cart", () => {
-    fixture.detectChanges();
-    http
-      .match((r) => r.url === cartUrl && r.method === "GET")
-      .forEach((c) =>
-        c.flush({ cart: [{ movieId: "tt1375666", title: "Inception" }] }),
-      );
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      "Inception",
+    calls.forEach((c) =>
+      c.flush({ cart: [{ movieId: "tt1375666", title: "Inception" }] }),
     );
+    expect(component.cartItems.map((item) => item.title))
+      .withContext("titles kept in cartItems")
+      .toEqual(["Inception"]);
+
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent)
+      .withContext("title shown on the page")
+      .toContain("Inception");
   });
 
   it("removeItem sends DELETE /api/v1/cart/:movieID", () => {
