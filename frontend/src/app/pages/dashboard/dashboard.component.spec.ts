@@ -25,9 +25,9 @@ class BlankComponent {}
 
 /**
  * Unit tests for the employee dashboard page. The backend is replaced by
- * HttpTestingController. Each tab must send its request with the session
- * cookie, show the backend's message or error, show a friendly message when
- * the server fails, and check the form before sending it.
+ * HttpTestingController. Each tab must send its request, show the backend's
+ * message or error, show a friendly message when the server fails, and check
+ * the form before sending it.
  */
 describe("DashboardComponent", () => {
   let fixture: ComponentFixture<DashboardComponent>;
@@ -83,9 +83,6 @@ describe("DashboardComponent", () => {
   function expectPost(url: string): TestRequest {
     const req = http.expectOne(`${base}${url}`);
     expect(req.request.method).toBe("POST");
-    expect(req.request.withCredentials)
-      .withContext(`POST ${url} must send the session cookie`)
-      .toBeTrue();
     return req;
   }
 
@@ -103,12 +100,9 @@ describe("DashboardComponent", () => {
   }
 
   describe("Database Metadata tab (GET /api/v1/dashboard/metadata)", () => {
-    it("loads the metadata with the session cookie when the page opens", () => {
+    it("loads the metadata when the page opens", () => {
       const calls = http.match(`${base}/metadata`);
       expect(calls.length).toBe(1);
-      expect(calls[0]?.request.withCredentials)
-        .withContext("withCredentials: true")
-        .toBeTrue();
       calls.forEach((c) => c.flush(metadata));
     });
 

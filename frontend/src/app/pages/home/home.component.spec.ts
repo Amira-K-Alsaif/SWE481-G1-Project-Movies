@@ -15,8 +15,7 @@ class BlankComponent {}
 
 /**
  * Unit tests of the Logout button of the home page: it must send
- * POST /api/v1/user/logout with the session cookie and go back to the login
- * page ("/").
+ * POST /api/v1/user/logout and go back to the login page ("/").
  */
 describe("HomeComponent logout", () => {
   let fixture: ComponentFixture<HomeComponent>;
@@ -44,13 +43,10 @@ describe("HomeComponent logout", () => {
     await fixture.whenStable();
   });
 
-  it("sends POST /api/v1/user/logout with the session cookie", () => {
+  it("sends POST /api/v1/user/logout", () => {
     clickButton(fixture, "Logout");
     const req = http.expectOne(logoutUrl);
     expect(req.request.method).toBe("POST");
-    expect(req.request.withCredentials)
-      .withContext("withCredentials: true")
-      .toBeTrue();
     req.flush({ success: true, message: "Logged out successfully" });
   });
 

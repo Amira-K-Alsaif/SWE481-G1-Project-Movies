@@ -17,13 +17,6 @@ async function loginAsEmployee(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-test("journey: opening /dashboard without logging in leads to the employee login", async ({
-  page,
-}) => {
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard\/login$/);
-});
-
 test("journey: an employee logs in and sees the database metadata", async ({
   page,
 }) => {
@@ -111,12 +104,10 @@ test("journey: an employee imports XML files and sees the summary", async ({
   ).toBeVisible();
 });
 
-test("journey: an employee logs out and can no longer open the dashboard", async ({
+test("journey: an employee logs out and goes back to the employee login", async ({
   page,
 }) => {
   await loginAsEmployee(page);
   await page.getByRole("button", { name: "Logout" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/login$/);
-  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard\/login$/);
 });

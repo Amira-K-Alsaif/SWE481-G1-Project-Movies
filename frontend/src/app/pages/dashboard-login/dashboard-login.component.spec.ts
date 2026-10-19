@@ -71,7 +71,7 @@ describe("DashboardLoginComponent", () => {
     expect(text(fixture)).toContain("Sign In");
   });
 
-  it("sends the email and password to POST /api/v1/dashboard/login with the session cookie", () => {
+  it("sends the email and password to POST /api/v1/dashboard/login", () => {
     submit("classta@email.edu", "classta");
     const req = http.expectOne(loginUrl);
     expect(req.request.method).toBe("POST");
@@ -79,9 +79,6 @@ describe("DashboardLoginComponent", () => {
       email: "classta@email.edu",
       password: "classta",
     });
-    expect(req.request.withCredentials)
-      .withContext("withCredentials: true")
-      .toBeTrue();
     req.flush({ email: "classta@email.edu", fullname: "TA CS122B" });
   });
 

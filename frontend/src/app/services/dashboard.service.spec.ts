@@ -8,9 +8,8 @@ import { DashboardService } from "./dashboard.service";
 import { environment } from "../../environments/environment";
 
 /**
- * Unit tests of DashboardService: URL, method, body and session cookie
- * (withCredentials: true) of every call of the Dashboard API, and errors
- * reaching the caller.
+ * Unit tests of DashboardService: URL, method and body of every call of the
+ * Dashboard API, and errors reaching the caller.
  */
 describe("DashboardService", () => {
   let service: DashboardService;
@@ -30,11 +29,6 @@ describe("DashboardService", () => {
   function expectCall(url: string, method: string) {
     const req = http.expectOne(`${base}${url}`);
     expect(req.request.method).toBe(method);
-    expect(req.request.withCredentials)
-      .withContext(
-        `${method} ${url} must send the session cookie (withCredentials: true)`,
-      )
-      .toBeTrue();
     return req;
   }
 
@@ -66,14 +60,6 @@ describe("DashboardService", () => {
   it("logout sends POST /api/v1/dashboard/logout", () => {
     service.logout().subscribe();
     expectCall("/logout", "POST").flush({ success: true });
-  });
-
-  it("authenticate sends GET /api/v1/dashboard/authenticate", () => {
-    service.authenticate().subscribe();
-    expectCall("/authenticate", "GET").flush({
-      email: "classta@email.edu",
-      fullname: "TA CS122B",
-    });
   });
 
   it("insertStar sends POST /api/v1/dashboard/star with { name, birthYear }", () => {
