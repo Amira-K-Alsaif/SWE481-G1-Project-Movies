@@ -1,4 +1,4 @@
-package controllers
+package unit.controllers
 
 import models.CartModel
 import org.apache.pekko.stream.Materializer
@@ -11,7 +11,10 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import support.TestApp
 
-/** Unit tests of the Cart API (view, add, delete, clear, checkout). The CartModel is stubbed. */
+/** Unit tests of the Cart API (view, add, delete, clear, checkout). The CartModel is stubbed.
+  *
+  * There is one test per endpoint. The checkout test goes through its two cases (valid payment, invalid card).
+  */
 class CartControllerSpec extends PlaySpec with GuiceOneAppPerTest {
   implicit def mat: Materializer = app.materializer
 
@@ -75,19 +78,21 @@ class CartControllerSpec extends PlaySpec with GuiceOneAppPerTest {
   }
 
   "POST /api/v1/cart/checkout" should {
-    "return 200 with 'Checkout successful' when the payment information is valid" in {
-      cardIsValid = true
-      val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(payment)).get
-      status(result) mustBe OK
-      (contentAsJson(result) \ "message").as[String] mustBe "Checkout successful"
-    }
+    "return 200 with 'Checkout successful' for a valid payment and 400 with 'Invalid payment information' for an invalid card" in {
+      withClue("valid payment: ") {
+        cardIsValid = true
+        val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(payment)).get
+        status(result) mustBe OK
+        (contentAsJson(result) \ "message").as[String] mustBe "Checkout successful"
+      }
 
-    "return 400 with 'Invalid payment information' when the card is not valid" in {
-      cardIsValid = false
-      val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(payment)).get
-      status(result) mustBe BAD_REQUEST
-      (contentAsJson(result) \ "success").as[Boolean] mustBe false
-      (contentAsJson(result) \ "error").as[String] mustBe "Invalid payment information"
+      withClue("invalid card: ") {
+        cardIsValid = false
+        val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(payment)).get
+        status(result) mustBe BAD_REQUEST
+        (contentAsJson(result) \ "success").as[Boolean] mustBe false
+        (contentAsJson(result) \ "error").as[String] mustBe "Invalid payment information"
+      }
     }
   }
 }

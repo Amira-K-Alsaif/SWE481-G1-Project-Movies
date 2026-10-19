@@ -1,5 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
+// Single source for the frontend URL. Override it with the FRONTEND_URL env var.
+const FRONTEND_URL = process.env["FRONTEND_URL"] ?? "http://localhost:4200";
+
 /**
  * End-to-end tests: a real browser drives the Angular app, which talks to the
  * real backend (default http://localhost:9000) and database.
@@ -16,7 +19,7 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: process.env["FRONTEND_URL"] ?? "http://localhost:4200",
+    baseURL: FRONTEND_URL,
     headless: true,
     actionTimeout: 5_000,
     launchOptions: {
@@ -26,7 +29,7 @@ export default defineConfig({
   },
   webServer: {
     command: "npm start",
-    url: "http://localhost:4200",
+    url: FRONTEND_URL,
     reuseExistingServer: true,
     timeout: 180_000,
   },

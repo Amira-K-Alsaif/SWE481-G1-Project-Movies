@@ -1,4 +1,4 @@
-package controllers
+package unit.controllers
 
 import models.CartModel
 import org.apache.pekko.stream.Materializer
@@ -14,14 +14,9 @@ import scala.collection.mutable.ListBuffer
 import scala.concurrent.Future
 import support.TestApp
 
-/** POST /api/v1/cart/checkout in detail (Phase 3): empty payment information and the recording of the sale.
-  *
-  * The CartModel is stubbed so that it accepts ONE card only (the one in `payment`) and remembers every call of
-  * recordSales. The API says that an invalid payment answers 400 { "success": false, "error": "Invalid payment
-  * information" }, so a request with empty payment fields must get that 400 and record nothing. A valid payment must
-  * call recordSales with the customer and the movies of the request.
-  *
-  * Until Phase 4 the endpoint answers 501, so the tests fail with "501 was not equal to ...".
+/** Checkout in detail. The CartModel is stubbed to accept one card only. A valid payment must record the sale; empty
+  * payment fields must get 400 and record nothing. One test with three cases. It fails with 501 until the endpoint is
+  * written.
   */
 class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
   implicit def mat: Materializer = app.materializer
@@ -66,21 +61,23 @@ class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
   }
 
   "POST /api/v1/cart/checkout" should {
-    "record the sale of the movies of the cart when the payment is valid" in {
-      recorded.clear()
-      status(checkout(payment)) mustBe OK
-      recorded.toList mustBe List((1, List("tt1375666", "tt0468569")))
-    }
+    "record the sale for a valid payment and return 400 'Invalid payment information' for empty payment fields" in {
+      withClue("valid payment: ") {
+        recorded.clear()
+        status(checkout(payment)) mustBe OK
+        recorded.toList mustBe List((1, List("tt1375666", "tt0468569")))
+      }
 
-    "return 400 'Invalid payment information' when every payment field is empty" in {
-      recorded.clear()
-      val empty = payment ++ Json.obj("firstName" -> "", "lastName" -> "", "cardNumber" -> "", "expiration" -> "")
-      mustBeInvalidPayment(checkout(empty))
-    }
+      withClue("every payment field is empty: ") {
+        recorded.clear()
+        val empty = payment ++ Json.obj("firstName" -> "", "lastName" -> "", "cardNumber" -> "", "expiration" -> "")
+        mustBeInvalidPayment(checkout(empty))
+      }
 
-    "return 400 'Invalid payment information' when only the card number is empty" in {
-      recorded.clear()
-      mustBeInvalidPayment(checkout(payment ++ Json.obj("cardNumber" -> "")))
+      withClue("only the card number is empty: ") {
+        recorded.clear()
+        mustBeInvalidPayment(checkout(payment ++ Json.obj("cardNumber" -> "")))
+      }
     }
   }
 }

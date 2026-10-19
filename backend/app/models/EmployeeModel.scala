@@ -6,6 +6,11 @@ import org.jooq.DSLContext
 /** An employee account, as returned by credential lookup. */
 case class Employee(email: String, fullname: String)
 
+/** Thrown by EmployeeModel.addMovie when a movie with the same title, year and director already exists. The controller
+  * answers 409 { "error": "Movie already exists" }.
+  */
+class MovieAlreadyExistsException(message: String) extends RuntimeException(message)
+
 @Singleton
 class EmployeeModel @Inject() (dsl: DSLContext) {
 
@@ -24,7 +29,8 @@ class EmployeeModel @Inject() (dsl: DSLContext) {
     throw new NotImplementedError("not implemented yet")
 
   /** Inserts a new movie along with a single genre and star, creating the genre and/or star first if they don't already
-    * exist by name, and returns the new movie's ID.
+    * exist by name, and returns the new movie's ID. Everything is inserted in one transaction. Throws
+    * MovieAlreadyExistsException when a movie with the same title, year and director already exists.
     */
   def addMovie(
     title: String,

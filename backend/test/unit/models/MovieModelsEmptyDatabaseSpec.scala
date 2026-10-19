@@ -6,11 +6,8 @@ import org.jooq.impl.DSL
 import org.jooq.tools.jdbc.{MockConnection, MockDataProvider, MockExecuteContext, MockResult}
 import org.scalatestplus.play.PlaySpec
 
-/** Unit tests for MovieModel, StarModel and GenreModel (Phase 3, backend unit tests).
-  *
-  * The database is replaced by jOOQ's MockConnection, which answers every query with an empty result. The tests
-  * describe how the models behave when the database holds nothing that matches: no movie/star is found, and lists are
-  * empty. Until Phase 4 every model method throws NotImplementedError("not implemented yet").
+/** Tests the Movie, Star and Genre models against a mocked empty database. One test per function. They fail until the
+  * models are written.
   */
 class MovieModelsEmptyDatabaseSpec extends PlaySpec {
 
@@ -23,6 +20,22 @@ class MovieModelsEmptyDatabaseSpec extends PlaySpec {
     DSL.using(new MockConnection(provider), SQLDialect.POSTGRES)
   }
 
+  /** A DSLContext whose database answers every query with one row holding 0, like COUNT does when nothing matches. */
+  private def databaseCountingZero: DSLContext = {
+    val provider = new MockDataProvider {
+      override def execute(ctx: MockExecuteContext): Array[MockResult] = {
+        val create = DSL.using(SQLDialect.POSTGRES)
+        val count  = DSL.field("count", classOf[Integer])
+        val result = create.newResult(count)
+        val record = create.newRecord(count)
+        record.set(count, Integer.valueOf(0))
+        result.add(record)
+        Array(new MockResult(1, result))
+      }
+    }
+    DSL.using(new MockConnection(provider), SQLDialect.POSTGRES)
+  }
+
   "MovieModel on an empty database" must {
     val model = new MovieModel(emptyDatabase)
 
@@ -31,10 +44,18 @@ class MovieModelsEmptyDatabaseSpec extends PlaySpec {
     }
 
     "list no movies of a genre" in {
+      model.findByGenre(1) mustBe empty
+    }
+
+    "list no movies of a genre, page by page" in {
       model.findByGenreOptimized(1) mustBe empty
     }
 
     "list no movies for a title letter" in {
+      model.findByTitle("A") mustBe empty
+    }
+
+    "list no movies for a title letter, page by page" in {
       model.findByTitleOptimized("A") mustBe empty
     }
 
@@ -48,6 +69,26 @@ class MovieModelsEmptyDatabaseSpec extends PlaySpec {
 
     "suggest no titles" in {
       model.autocomplete("mat") mustBe empty
+    }
+  }
+
+  "MovieModel counting when nothing matches" must {
+    val model = new MovieModel(databaseCountingZero)
+
+    "count 0 movies of a genre" in {
+      model.countByGenre(1) mustBe 0
+    }
+
+    "count 0 movies for a title letter" in {
+      model.countByTitle("A") mustBe 0
+    }
+
+    "count 0 movies in a search" in {
+      model.countSearch("Match", Some(2005), "Woody", "Scarlett") mustBe 0
+    }
+
+    "count 0 movies in a full-text search" in {
+      model.countFullTextSearch("match") mustBe 0
     }
   }
 

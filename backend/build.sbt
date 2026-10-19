@@ -32,12 +32,13 @@ jooqCodegen := {
     .parseFile(new java.io.File(s"$base/conf/application.conf"))
     .resolve()
 
-  def confOrDefault(path: String, default: String): String =
-    if (appConf.hasPath(path)) appConf.getString(path) else default
+  def confRequired(path: String): String =
+    if (appConf.hasPath(path)) appConf.getString(path)
+    else sys.error(s"Missing '$path' in conf/application.conf. Set DB_URL, DB_USER and DB_PASSWORD in backend/.env")
 
-  val dbUrl      = confOrDefault("db.default.url", "jdbc:postgresql://localhost:5432/moviedb")
-  val dbUser     = confOrDefault("db.default.username", "postgres")
-  val dbPassword = confOrDefault("db.default.password", "postgres")
+  val dbUrl      = confRequired("db.default.url")
+  val dbUser     = confRequired("db.default.username")
+  val dbPassword = confRequired("db.default.password")
 
   val xml = s"""
     <configuration>
