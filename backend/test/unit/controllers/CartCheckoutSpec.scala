@@ -15,8 +15,8 @@ import scala.concurrent.Future
 import support.TestApp
 
 /** Checkout in detail. The CartModel is stubbed to accept one card only. A valid payment must record the sale; empty
-  * payment fields must get 400 and record nothing. One test with three cases. It fails with 501 until the endpoint is
-  * written.
+  * payment fields, and a first name or last name that is missing or empty, must get 400 and record nothing. They fail
+  * with 501 until the endpoint is written.
   */
 class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
   implicit def mat: Materializer = app.materializer
@@ -77,6 +77,24 @@ class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
       withClue("only the card number is empty: ") {
         recorded.clear()
         mustBeInvalidPayment(checkout(payment ++ Json.obj("cardNumber" -> "")))
+      }
+    }
+
+    "return 400 'Invalid payment information' when the first name, the last name or both are missing or empty" in {
+      val cases: List[(String, JsObject)] = List(
+        "first name missing: "          -> (payment - "firstName"),
+        "last name missing: "           -> (payment - "lastName"),
+        "first and last name missing: " -> (payment - "firstName" - "lastName"),
+        "first name empty: "            -> (payment ++ Json.obj("firstName" -> "")),
+        "last name empty: "             -> (payment ++ Json.obj("lastName" -> "")),
+        "first and last name empty: "   -> (payment ++ Json.obj("firstName" -> "", "lastName" -> ""))
+      )
+
+      cases.foreach { case (clue, body) =>
+        withClue(clue) {
+          recorded.clear()
+          mustBeInvalidPayment(checkout(body))
+        }
       }
     }
   }
