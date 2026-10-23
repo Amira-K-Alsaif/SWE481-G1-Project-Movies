@@ -8,8 +8,7 @@ import play.api.db.Database
 class DatabaseModule extends AbstractModule {
   override def configure(): Unit = ()
 
-  /** Uses the connection pool instead of one shared connection, so requests can run at the same time. */
   @Provides @Singleton
   def provideDSLContext(db: Database): DSLContext =
-    DSL.using(db.dataSource, SQLDialect.POSTGRES)
+    DSL.using(db.getConnection(), SQLDialect.POSTGRES)
 }
