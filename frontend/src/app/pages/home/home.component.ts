@@ -52,13 +52,36 @@ export class HomeComponent implements OnInit {
 
   /** Fetches autocomplete suggestions for the text typed in the search box. */
   onFulltextInput() {
-    this.movieService.autocomplete(this.fulltextQuery).subscribe();
+    const query = this.fulltextQuery.trim();
+    this.selectedIndex = -1;
+    if (query.length < 3) {
+      this.suggestions = [];
+      return;
+    }
+    this.movieService
+      .autocomplete(query)
+      .subscribe((suggestions) => (this.suggestions = suggestions));
   }
 
   /** Handles keyboard navigation in the suggestions list. */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onKeyDown(event: KeyboardEvent) {
-    // not implemented yet
+    const count = this.suggestions.length;
+    if (count === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      this.selectedIndex = (this.selectedIndex + 1) % count;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      this.selectedIndex =
+        this.selectedIndex <= 0 ? count - 1 : this.selectedIndex - 1;
+    } else if (event.key === "Enter" && this.selectedIndex >= 0) {
+      event.preventDefault();
+      this.onSuggestionClick(this.suggestions[this.selectedIndex]);
+    } else if (event.key === "Escape") {
+      this.suggestions = [];
+      this.selectedIndex = -1;
+    }
   }
 
   /** Handles a click on a suggestion. */
@@ -68,12 +91,23 @@ export class HomeComponent implements OnInit {
 
   /** Runs a full text search with the text in the search box. */
   onFulltextSearch() {
-    // not implemented yet
+    const query = this.fulltextQuery.trim();
+    // Enter on a selected suggestion already opened that movie
+    if (!query || (this.selectedIndex >= 0 && this.suggestions.length > 0))
+      return;
+    this.suggestions = [];
+    this.router.navigate(["/movies"], { queryParams: { fulltext: query } });
   }
 
   /** Handles search form submission. */
   onSearch() {
-    // not implemented yet
+    const { title, year, director, star } = this.searchForm;
+    const queryParams: Record<string, string | number> = {};
+    if (title.trim()) queryParams["title"] = title.trim();
+    if (year != null) queryParams["year"] = year;
+    if (director.trim()) queryParams["director"] = director.trim();
+    if (star.trim()) queryParams["star"] = star.trim();
+    this.router.navigate(["/movies"], { queryParams });
   }
 
   /** Browses movies by genre. */
@@ -85,6 +119,6 @@ export class HomeComponent implements OnInit {
 
   /** Clears the search form. */
   clearSearch() {
-    // not implemented yet
+    this.searchForm = { title: "", year: null, director: "", star: "" };
   }
 }
