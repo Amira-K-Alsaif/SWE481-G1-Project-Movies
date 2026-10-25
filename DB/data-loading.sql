@@ -187282,3 +187282,9 @@ INSERT INTO ratings VALUES('tt0499455',6.2,1966);
 INSERT INTO ratings VALUES('tt0499456',4,1328);
 INSERT INTO ratings VALUES('tt0499467',6.6,248);
 INSERT INTO ratings VALUES('tt0499469',7.1,179);
+
+-- The rows above are inserted with explicit ids, so move each id sequence past them
+-- (otherwise the next INSERT without an id reuses id 1 and fails).
+SELECT setval('genres_id_seq', (SELECT MAX(id) FROM genres));
+SELECT setval('customers_id_seq', (SELECT MAX(id) FROM customers));
+SELECT setval('sales_id_seq', (SELECT MAX(id) FROM sales));

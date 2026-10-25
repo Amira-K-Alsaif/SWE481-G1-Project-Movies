@@ -519,3 +519,35 @@ DELETE FROM genres_in_movies WHERE movieId IN (SELECT id FROM movies WHERE id LI
 DELETE FROM movies WHERE id LIKE 'P3E%' OR title LIKE 'P3E%';
 DELETE FROM stars WHERE name LIKE 'P3E%';
 ```
+
+## Phase 4: XML import API
+
+`POST /api/v1/dashboard/import` lets an employee add movies, stars and genres in bulk from the Stanford movie XML files. It is implemented in `DashboardController.importXml` and `XmlImportModel`.
+
+### Request
+
+`multipart/form-data` with three files:
+
+| Field | File | What is read from it |
+|---|---|---|
+| `mains` | e.g. `mains243.xml` | Films: `<fid>` (movie id), `<t>` (title), `<year>`, `<dirn>` or `<dirname>` (director), `<cat>` (genres) |
+| `actors` | e.g. `actors63.xml` | Actors: `<stagename>`, `<dob>` (birth year, optional) |
+| `casts` | e.g. `casts124.xml` | Links: `<f>` (film id) and `<a>` (actor name) |
+
+### Responses
+
+| Status | Body | When |
+|---|---|---|
+| `200` | `{ "success": true, "moviesInserted": 3, "moviesSkipped": 2, "genresInserted": 1, "starsInserted": 2, "starsSkipped": 1, "errorCount": 0, "errors": [] }` | The import finished |
+| `400` | `{ "error": "Please upload all three files: mains, actors, casts" }` | A file is missing |
+| `400` | `{ "error": "Invalid XML file" }` | A file is not well-formed XML |
+| `500` | `{ "error": "The import failed, nothing was saved" }` | The database failed during the import |
+
+### How it works
+
+- Movies already in the database (same id) and actors already in the database (same name) are skipped and counted in `moviesSkipped` and `starsSkipped`. Existing genres are reused.
+- Invalid entries (no title, a year that is not a number, a cast with an unknown film or actor, etc.) are skipped and listed in `errors`. The valid entries are still imported. `errors` shows the first 100 messages; `errorCount` is the full number.
+- An actor with an invalid birth year is added without it, and the problem is listed in `errors`.
+- New stars get the next free id in the `nm0000000` format.
+- The whole import runs in one transaction: if the database fails in the middle, nothing from the files is saved.
+- The XML parser never loads external entities or external DTDs, so a file cannot make the server read local files (XXE).
