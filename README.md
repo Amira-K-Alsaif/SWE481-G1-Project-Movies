@@ -520,6 +520,28 @@ DELETE FROM movies WHERE id LIKE 'P3E%' OR title LIKE 'P3E%';
 DELETE FROM stars WHERE name LIKE 'P3E%';
 ```
 
+## Phase 4: Cart
+
+The Cart API is implemented in `CartController` and `CartModel`, and the pages `cart`, `checkout`, `confirmation` and `movie-list` are connected to it. The Phase 3 Cart tests were not changed.
+
+### Where the cart is kept
+
+Sessions and cookies belong to Phase 6, so the movies of the cart are kept in the memory of the backend. This is temporary: **the cart is shared by all visitors and is lost when the backend restarts**. In Phase 6 it moves to the session of each customer.
+
+### Behavior of the endpoints
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/v1/cart` | Answers `200` with the movies of the cart (`movieId` and `title`). A movie that is not in the database is left out. |
+| `POST /api/v1/cart` | Adds `movieId` and answers `200`. A movie that is already in the cart is not added twice. A body without `movieId` answers `400`. |
+| `DELETE /api/v1/cart/:movieID` | Removes the movie and answers `200`. |
+| `DELETE /api/v1/cart` | Empties the cart and answers `200`. |
+| `POST /api/v1/cart/checkout` | Checks that the card (number, first name, last name, expiration) exists and belongs to `customerId`. Then it records one sale per movie with today's date, empties the cart and answers `200`. A missing or empty field, or a card that does not match, answers `400` with `Invalid payment information`. When the database fails it answers `500`. |
+
+### Pages
+
+The cart page reloads the cart after every removal. The checkout page sends the movies of the cart with the payment, goes to `/confirmation` when the payment is accepted, and shows the error of the backend when it is refused. The movie list uses one search at a time: genre, then letter, then full text, then the title, year, director and star search.
+
 ## Phase 4: XML import API
 
 `POST /api/v1/dashboard/import` lets an employee add movies, stars and genres in bulk from the Stanford movie XML files. It is implemented in `DashboardController.importXml` and `XmlImportModel`.

@@ -1,9 +1,12 @@
 package controllers
 
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject._
+import play.api.Logger
 import play.api.mvc._
 import play.api.libs.json._
 import models.CartModel
+import scala.util.control.NonFatal
 
 /** Controller for cart actions: view, add, remove, clear, and checkout. */
 @Singleton
@@ -11,6 +14,14 @@ class CartController @Inject() (
   val controllerComponents: ControllerComponents,
   cartModel: CartModel
 ) extends BaseController {
+
+  /** The movie IDs in the cart, in the order they were added. The cart is kept in the server's memory and is shared by
+    * all visitors, because there are no sessions or cookies yet (they belong to Phase 6). The atomic reference keeps
+    * concurrent requests from losing each other's changes.
+    */
+  private val cart = new AtomicReference[List[String]](Nil)
+
+  private val logger = Logger(getClass)
 
   /** View cart contents
     *
@@ -23,7 +34,10 @@ class CartController @Inject() (
     *   200 { "cart": [ { "movieId": "tt1375666", "title": "Inception" }, ... ] }
     */
   def view() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    val movieIds = cart.get()
+    val titles   = cartModel.findTitles(movieIds)
+    val items    = movieIds.flatMap(id => titles.get(id).map(title => Json.obj("movieId" -> id, "title" -> title)))
+    Ok(Json.obj("cart" -> items))
   }
 
   /** Add item to cart
@@ -39,7 +53,13 @@ class CartController @Inject() (
     *   200 { "message": "Movie added to cart" }
     */
   def add() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.body.asJson.flatMap(json => (json \ "movieId").asOpt[String]).filter(_.trim.nonEmpty) match {
+      case Some(movieId) =>
+        cart.updateAndGet(items => if (items.contains(movieId)) items else items :+ movieId)
+        Ok(Json.obj("message" -> "Movie added to cart"))
+      case None =>
+        BadRequest(Json.obj("message" -> "movieId is required"))
+    }
   }
 
   /** Delete movie from cart
@@ -55,7 +75,8 @@ class CartController @Inject() (
     *   200 { "message": "Movie removed from cart" }
     */
   def delete(movieID: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    cart.updateAndGet(items => items.filterNot(_ == movieID))
+    Ok(Json.obj("message" -> "Movie removed from cart"))
   }
 
   /** Clear cart
@@ -69,7 +90,8 @@ class CartController @Inject() (
     *   200 { "message": "Cart cleared successfully" }
     */
   def clear() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    cart.set(Nil)
+    Ok(Json.obj("message" -> "Cart cleared successfully"))
   }
 
   /** Checkout
@@ -87,16 +109,61 @@ class CartController @Inject() (
     *   200 { "message": "Checkout successful" } 400 { "success": false, "error": "Invalid payment information" }
     */
   def checkout() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    try
+      request.body.asJson.flatMap(parsePayment) match {
+        case Some(payment)
+            if cartModel.validateCard(
+              payment.customerId,
+              payment.firstName,
+              payment.lastName,
+              payment.cardNumber,
+              payment.expiration
+            ) =>
+          cartModel.recordSales(payment.customerId, payment.items)
+          cart.set(Nil)
+          Ok(Json.obj("message" -> "Checkout successful"))
+        case _ =>
+          BadRequest(Json.obj("success" -> false, "error" -> "Invalid payment information"))
+      }
+    catch {
+      case NonFatal(error) =>
+        logger.error("Checkout failed", error)
+        InternalServerError(Json.obj("success" -> false, "error" -> "Internal server error"))
+    }
   }
 
   // --------------------------------------HELPER FUNCTIONS-------------------------------------------------------
 
-  /** Reads the cart's current contents. */
-  private def readCart(request: RequestHeader): List[String] =
-    throw new NotImplementedError("not implemented yet")
+  /** The payment information sent by the checkout request. */
+  private case class Payment(
+    customerId: Int,
+    firstName: String,
+    lastName: String,
+    cardNumber: String,
+    expiration: String,
+    items: List[String]
+  )
 
-  /** Serializes the cart's contents for storage. */
-  private def writeCart(items: List[String]): String =
-    throw new NotImplementedError("not implemented yet")
+  /** Reads the payment from the request body. Returns None if the customer ID is missing, or the first name, last name,
+    * card number or expiration is missing or empty.
+    */
+  private def parsePayment(json: JsValue): Option[Payment] = {
+    def text(field: String): Option[String] = (json \ field).asOpt[String].filter(_.trim.nonEmpty)
+
+    for {
+      customerId <- (json \ "customerId").asOpt[Int]
+      firstName  <- text("firstName")
+      lastName   <- text("lastName")
+      cardNumber <- text("cardNumber")
+      expiration <- text("expiration")
+    } yield Payment(
+      customerId,
+      firstName,
+      lastName,
+      cardNumber,
+      expiration,
+      (json \ "items").asOpt[List[String]].getOrElse(Nil)
+    )
+  }
+
 }

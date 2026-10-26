@@ -1,9 +1,10 @@
-import { Component } from "@angular/core";
+import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterModule } from "@angular/router";
 import { CartService } from "../../services/cart.service";
 import { AuthService } from "../../services/auth.service";
+import { AuthUser } from "../../models/models";
 
 @Component({
   selector: "app-checkout",
@@ -12,7 +13,7 @@ import { AuthService } from "../../services/auth.service";
   templateUrl: "./checkout.component.html",
   styleUrl: "./checkout.component.css",
 })
-export class CheckoutComponent {
+export class CheckoutComponent implements OnInit {
   payment = {
     customerId: 0,
     firstName: "",
@@ -34,8 +35,33 @@ export class CheckoutComponent {
     this.authService.logout().subscribe();
   }
 
-  /** Submits the payment information to check out. */
+  /** Loads the movies in the cart, which are the items to check out. */
+  ngOnInit() {
+    this.cartService.getCart().subscribe({
+      next: (response) =>
+        (this.payment.items = response.cart.map((item) => item.movieId)),
+    });
+  }
+
+  /** The ID of the logged-in customer, which the login page keeps in `AuthService.currentUser`; 0 when there is none. */
+  private get customerId(): number {
+    return (
+      (this.authService as AuthService & { currentUser?: AuthUser }).currentUser
+        ?.id ?? 0
+    );
+  }
+
+  /** Submits the payment, then goes to the confirmation page; shows the backend's error if the payment is refused. */
   onSubmit() {
-    this.cartService.checkout(this.payment).subscribe();
+    this.errorMessage = "";
+    this.payment.customerId = this.customerId;
+    this.cartService.checkout(this.payment).subscribe({
+      next: () => this.router.navigate(["/confirmation"]),
+      error: (error) =>
+        (this.errorMessage =
+          typeof error.error?.error === "string"
+            ? error.error.error
+            : "Something went wrong. Please try again later."),
+    });
   }
 }
