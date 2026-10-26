@@ -1,7 +1,8 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { RouterModule, ActivatedRoute } from "@angular/router";
+import { RouterModule, ActivatedRoute, Params } from "@angular/router";
 import { FormsModule } from "@angular/forms";
+import { Observable, skip } from "rxjs";
 import { Router } from "@angular/router";
 import { MovieService } from "../../services/movie.service";
 import { MovieDetailResponse, PAGE_SIZE } from "../../models/models";
@@ -18,12 +19,16 @@ import { AuthService } from "../../services/auth.service";
 export class MovieListComponent implements OnInit {
   movies: MovieDetailResponse[] = [];
 
-  // Pagination
+  /** The number of the page being shown, starting at 1. */
   currentPage = 1;
+
+  /** The number of pages of the current search. */
   totalPages = 1;
+
+  /** The number of movies shown on a page. */
   moviesPerPage = PAGE_SIZE;
 
-  // Current filters
+  /** The filters and the sorting of the current search. */
   filters = {
     genre: null as number | null,
     genreText: null as string | null,
@@ -50,53 +55,67 @@ export class MovieListComponent implements OnInit {
     this.authService.logout().subscribe();
   }
 
-  /** Loads the movies when the component is initialized. */
+  /**
+   * Loads the movies when the component is initialized, using the filters of the URL (for example ?genre=18). When
+   * the URL changes later (a genre link of a movie card, for example) the first page of the new filter is loaded.
+   */
   ngOnInit() {
+    this.applyQueryParams(this.route.snapshot.queryParams);
+    this.loadMovies();
+    this.route.queryParams.pipe(skip(1)).subscribe((params) => {
+      this.applyQueryParams(params);
+      this.currentPage = 1;
+      this.loadMovies();
+    });
+  }
+
+  /** Handles a change of the sort field or order: shows the first page with the new sorting. */
+  onSortChange() {
+    this.currentPage = 1;
     this.loadMovies();
   }
 
-  /** Handles a change of the sort field or order. */
-  onSortChange() {
-    // not implemented yet
-  }
-
-  /** Handles a change of the page size. */
+  /** Handles a change of the page size: shows the first page with the new size. */
   onPageSizeChange() {
-    // not implemented yet
+    this.moviesPerPage = Number(this.moviesPerPage);
+    this.currentPage = 1;
+    this.loadMovies();
   }
 
-  /** Loads the movies matching the current filters (full text, genre, letter or search). */
+  /**
+   * Loads the movies matching the active filter, one search only: genre first, then letter, then full text, and the
+   * title, year, director and star search when none of them is active.
+   */
   loadMovies() {
-    this.movieService
-      .fullTextSearch(
+    let search: Observable<{
+      movies: MovieDetailResponse[];
+      totalCount: number;
+    }>;
+
+    if (this.filters.genre !== null) {
+      search = this.movieService.getMoviesByGenre(
+        this.filters.genre,
+        this.currentPage,
+        this.moviesPerPage,
+        this.filters.sortBy,
+        this.filters.sortOrder,
+      );
+    } else if (this.filters.letter) {
+      search = this.movieService.getMoviesByLetter(
+        this.filters.letter,
+        this.currentPage,
+        this.moviesPerPage,
+        this.filters.sortBy,
+        this.filters.sortOrder,
+      );
+    } else if (this.filters.fulltext) {
+      search = this.movieService.fullTextSearch(
         this.filters.fulltext,
         this.currentPage,
         this.moviesPerPage,
-      )
-      .subscribe();
-
-    this.movieService
-      .getMoviesByGenre(
-        this.filters.genre as number,
-        this.currentPage,
-        this.moviesPerPage,
-        this.filters.sortBy,
-        this.filters.sortOrder,
-      )
-      .subscribe();
-
-    this.movieService
-      .getMoviesByLetter(
-        this.filters.letter as string,
-        this.currentPage,
-        this.moviesPerPage,
-        this.filters.sortBy,
-        this.filters.sortOrder,
-      )
-      .subscribe();
-
-    this.movieService
-      .getMovies({
+      );
+    } else {
+      search = this.movieService.getMovies({
         page: this.currentPage,
         pageSize: this.moviesPerPage,
         title: this.filters.title,
@@ -105,17 +124,48 @@ export class MovieListComponent implements OnInit {
         star: this.filters.star,
         sortBy: this.filters.sortBy,
         sortOrder: this.filters.sortOrder,
-      })
-      .subscribe();
+      });
+    }
+
+    search.subscribe({
+      next: (result) => {
+        this.movies = result.movies;
+        this.totalPages = Math.max(
+          1,
+          Math.ceil(result.totalCount / this.moviesPerPage),
+        );
+      },
+    });
   }
 
-  /** Goes to the previous page. */
+  /** Goes to the previous page, unless this is the first page. */
   previousPage() {
-    // not implemented yet
+    if (this.currentPage > 1) {
+      this.currentPage--;
+      this.loadMovies();
+    }
   }
 
-  /** Goes to the next page. */
+  /** Goes to the next page, unless this is the last page. */
   nextPage() {
-    // not implemented yet
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+      this.loadMovies();
+    }
+  }
+
+  /** Copies the filters of the URL (genre, letter, full text, title, year, director and star) into `filters`. */
+  private applyQueryParams(params: Params) {
+    const genre = Number(params["genre"]);
+    const year = Number(params["year"]);
+
+    this.filters.genre = params["genre"] && !Number.isNaN(genre) ? genre : null;
+    this.filters.genreText = params["genreText"] ?? null;
+    this.filters.letter = params["letter"] ?? null;
+    this.filters.fulltext = params["fulltext"] ?? "";
+    this.filters.title = params["title"] ?? "";
+    this.filters.year = params["year"] && !Number.isNaN(year) ? year : null;
+    this.filters.director = params["director"] ?? "";
+    this.filters.star = params["star"] ?? "";
   }
 }
