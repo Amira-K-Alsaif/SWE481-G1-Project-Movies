@@ -29,7 +29,10 @@ class MovieModel @Inject() (dsl: DSLContext) {
   /** The columns every movie list needs: the movie itself plus its rating (0 when it has none). */
   private type MovieRow = Record5[String, String, Integer, String, java.lang.Double]
 
-  /** Builds full movie details from movie rows, loading the genres and the cast of all of them in two queries. */
+  /** Builds full movie details from movie rows, loading the genres and the cast of all of them in two queries. The
+    * genres of a movie keep the order they have in the data (Romance, Drama, Thriller for Match Point), which is the
+    * order the movie page shows.
+    */
   private def withGenresAndStars(rows: List[MovieRow]): List[MovieDetail] = {
     val ids = rows.map(_.value1())
     if (ids.isEmpty) Nil
@@ -40,7 +43,7 @@ class MovieModel @Inject() (dsl: DSLContext) {
         .join(GENRES)
         .on(GENRES.ID.eq(GENRES_IN_MOVIES.GENREID))
         .where(GENRES_IN_MOVIES.MOVIEID.in(ids.asJava))
-        .orderBy(GENRES.NAME)
+        .orderBy(DSL.field("{0}.ctid", classOf[Object], GENRES_IN_MOVIES))
         .fetch()
         .asScala
         .toList
@@ -88,7 +91,7 @@ class MovieModel @Inject() (dsl: DSLContext) {
     val primary: SortField[_] = sortBy match {
       case "rating" => if (descending) RATINGS.RATING.desc().nullsLast() else RATINGS.RATING.asc().nullsFirst()
       case "year"   => if (descending) MOVIES.YEAR.desc() else MOVIES.YEAR.asc()
-      case _ =>
+      case _        =>
         val title: Field[String] = DSL.field("lower({0}) collate \"C\"", classOf[String], MOVIES.TITLE)
         if (descending) title.desc() else title.asc()
     }
