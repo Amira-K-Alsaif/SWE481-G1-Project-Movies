@@ -73,4 +73,44 @@ describe("AuthService", () => {
     expect(req.request.method).toBe("POST");
     req.flush({ success: true, message: "Logged out successfully" });
   });
+
+  describe("currentUser (read by the checkout page)", () => {
+    const user = {
+      id: 490001,
+      firstname: "James",
+      lastname: "Brown",
+      email: "jbrown@ics185.edu",
+    };
+
+    it("is set to the user returned by a successful login", () => {
+      expect(service.currentUser).toBeUndefined();
+      service.login("jbrown@ics185.edu", "keyboard").subscribe();
+      http.expectOne(`${base}/login`).flush(user);
+      expect(service.currentUser).toEqual(user);
+      expect(service.currentUser?.id).toBe(490001);
+    });
+
+    it("is not set after a 401", () => {
+      service
+        .login("jbrown@ics185.edu", "wrong")
+        .subscribe({ error: () => undefined });
+      http
+        .expectOne(`${base}/login`)
+        .flush(
+          { success: false, error: "Invalid email or password" },
+          { status: 401, statusText: "Unauthorized" },
+        );
+      expect(service.currentUser).toBeUndefined();
+    });
+
+    it("is cleared after logout", () => {
+      service.login("jbrown@ics185.edu", "keyboard").subscribe();
+      http.expectOne(`${base}/login`).flush(user);
+      service.logout().subscribe();
+      http
+        .expectOne(`${base}/logout`)
+        .flush({ success: true, message: "Logged out successfully" });
+      expect(service.currentUser).toBeUndefined();
+    });
+  });
 });

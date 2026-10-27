@@ -600,3 +600,38 @@ The list endpoints answer `{ "movies": [...], "totalCount": n }`. They use `page
 The genres and stars of a whole page are loaded in two queries, not two per movie. The genres of a movie keep the order they have in the data.
 
 When the database fails, every endpoint answers `500` with `{ "error": "Internal server error" }`.
+
+## Phase 4: User & Dashboard
+
+The User API is implemented in `UserController` and `UserModel`, and the Dashboard API (except the XML import, see above) in `DashboardController` and `EmployeeModel`. The pages `login` and `dashboard-login`, the Logout button of `home`, and `AuthService` are connected to it. The Phase 3 User & Dashboard tests were not changed; three tests were added to `auth.service.spec.ts` for `currentUser`.
+
+### Login state
+
+Sessions and cookies belong to Phase 6, so a login only checks the email and password and answers with the account, and a logout only answers its message. On the frontend, `AuthService.currentUser` keeps the customer returned by a successful login (the checkout page reads its `id`) and is cleared by `logout()`. It lives in the browser's memory only, so **it is lost when the page is refreshed**.
+
+### Behavior of the endpoints
+
+Every request body is JSON. A body that is not JSON (or has no `Content-Type`) is read as having no fields.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/v1/user/login` | Body `{ "email", "password" }`. Answers `200` with `{ "id", "firstname", "lastname", "email" }` of the matching row of `customers` (`id` is a number). A wrong email or password, or a missing or empty field, answers `401` with `{ "success": false, "error": "Invalid email or password" }`. The password is never sent back. |
+| `POST /api/v1/user/logout` | Answers `200` with `{ "success": true, "message": "Logged out successfully" }`. It needs no database. |
+| `POST /api/v1/dashboard/login` | Body `{ "email", "password" }`. Answers `200` with `{ "email", "fullname" }` of the matching row of `employees`. Otherwise `401` with `{ "error": "Invalid credentials" }`. Customers cannot log in here. |
+| `POST /api/v1/dashboard/logout` | Answers `200` with `{ "success": true }`. |
+| `POST /api/v1/dashboard/star` | Body `{ "name", "birthYear" }` (`birthYear` optional or `null`). Answers `200` with `{ "success": true, "id": "nm…", "message": "Star '<name>' added successfully" }`. A missing or blank name answers `400` `Star name is required`; a name over 100 characters `400` `Star name is too long`; a birth year that is text, negative, not a whole number or after the current year `400` `Invalid birth year`. |
+| `GET /api/v1/dashboard/metadata` | Answers `200` with `[ { "table": "movies", "columns": [ { "name": "id", "type": "character varying" }, … ] }, … ]`: every table of the `public` schema, ordered by name, with its columns in their order. |
+| `POST /api/v1/dashboard/movie` | Body `{ "title", "year", "director", "starName", "genreName" }`. Answers `200` with `{ "success": true, "id": "tt…", "message": "Movie '<title>' added successfully" }`. A missing or blank field answers `400` `All fields are required`; a year that is text, not a whole number, below 1 or more than 10 years in the future `400` `Invalid year`; a title, director or star name over 100 characters, or a genre name over 32, `400` `Title is too long`, `Director is too long`, `Star name is too long` or `Genre name is too long`. A movie with the same title, year and director answers `409` `Movie already exists`. |
+
+Errors are answered as `{ "error": "<text>" }` (the customer login also has `"success": false`). When the database fails, every endpoint except the two logouts answers `500` with `{ "error": "Internal server error" }`; the cause is only written to the server log.
+
+### How adding a star or a movie works
+
+- New ids follow the format of the data: the next `nm0000000` number for stars and the next `tt0000000` number for movies.
+- A movie is added in one transaction: the star and the genre are reused when one with the same name exists and created otherwise, then the movie and its two links are inserted. If anything fails, nothing of the request is kept.
+- Both writes first take the PostgreSQL advisory lock `pg_advisory_xact_lock(481001)` (`EmployeeModel.WriteLockKey`), held until the end of the transaction. This way two requests at the same time never get the same new id, and the same movie sent several times at once is added only once (the others answer `409`).
+- Every query uses jOOQ with bound parameters, so text such as `'; DROP TABLE stars; --` is stored as plain text.
+
+### Local database note
+
+A database loaded before the `setval` lines were added at the end of `DB/data-loading.sql` has its id sequences behind the data, and every new genre fails with a duplicate id (the import and add movie then answer `500`). Run those three `SELECT setval(...)` lines once to fix it.
