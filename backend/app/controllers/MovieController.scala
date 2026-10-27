@@ -65,7 +65,31 @@ class MovieController @Inject() (
     *   "starID": "nm0000138", "name": "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
   def search() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.body.asJson.flatMap(json => (json \ "search").asOpt[JsObject]) match {
+      case None => BadRequest(Json.obj("error" -> "Search criteria are required"))
+      case Some(criteria) =>
+        def text(name: String, default: String): String = (criteria \ name).asOpt[String].getOrElse(default)
+
+        def number(name: String, default: Int): Int = (criteria \ name).asOpt[Int].getOrElse(default)
+
+        safely {
+          val title    = text("title", "")
+          val year     = (criteria \ "year").asOpt[Int]
+          val director = text("director", "")
+          val star     = text("star", "")
+          val movies = movieModel.search(
+            title,
+            year,
+            director,
+            star,
+            number("page", 1),
+            number("pageSize", 12),
+            text("sortBy", "title"),
+            text("sortOrder", "asc")
+          )
+          moviesPage(movies, movieModel.countSearch(title, year, director, star))
+        }
+    }
   }
 
   /** Get movie details
@@ -210,7 +234,14 @@ class MovieController @Inject() (
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 3 } 400 { "error": "Query is required" }
     */
   def fullTextSearch() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.getQueryString("q").map(_.trim).filter(_.nonEmpty) match {
+      case None => BadRequest(Json.obj("error" -> "Query is required"))
+      case Some(query) =>
+        safely {
+          val movies = movieModel.fullTextSearch(query, queryInt("page", 1), queryInt("pageSize", 12))
+          moviesPage(movies, movieModel.countFullTextSearch(query))
+        }
+    }
   }
 
   /** Autocomplete movie title suggestions
@@ -226,6 +257,13 @@ class MovieController @Inject() (
     *   matches, when query is 3+ characters
     */
   def autocomplete() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.getQueryString("q").map(_.trim).filter(_.length >= 3) match {
+      case None => Ok(Json.arr())
+      case Some(query) =>
+        safely {
+          val suggestions = movieModel.autocomplete(query)
+          Ok(JsArray(suggestions.map { case (id, title) => Json.obj("id" -> id, "title" -> title) }))
+        }
+    }
   }
 }

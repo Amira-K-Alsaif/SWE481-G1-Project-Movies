@@ -88,7 +88,7 @@ class MovieModel @Inject() (dsl: DSLContext) {
     val primary: SortField[_] = sortBy match {
       case "rating" => if (descending) RATINGS.RATING.desc().nullsLast() else RATINGS.RATING.asc().nullsFirst()
       case "year"   => if (descending) MOVIES.YEAR.desc() else MOVIES.YEAR.asc()
-      case _        =>
+      case _ =>
         val title: Field[String] = DSL.field("lower({0}) collate \"C\"", classOf[String], MOVIES.TITLE)
         if (descending) title.desc() else title.asc()
     }
@@ -99,10 +99,52 @@ class MovieModel @Inject() (dsl: DSLContext) {
   private def countOf(query: ResultQuery[Record1[Integer]]): Int =
     Option(query.fetchOne(0, classOf[Integer])).map(_.intValue).getOrElse(0)
 
-  /** Matches the titles that start with a given text, ignoring case. The LIKE wildcards in the text are escaped. */
-  private def titleStartsWith(prefix: String): Condition = {
-    val escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    MOVIES.TITLE.likeIgnoreCase(escaped + "%", '\\')
+  /** Escapes the LIKE wildcards of a text, so that it is matched as it is written. */
+  private def escapeLike(text: String): String =
+    text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+  /** Matches the titles that start with a given text, ignoring case. */
+  private def titleStartsWith(prefix: String): Condition =
+    MOVIES.TITLE.likeIgnoreCase(escapeLike(prefix) + "%", '\\')
+
+  /** Matches the values of a column that contain a given text, ignoring case. */
+  private def containsText(column: Field[String], text: String): Condition =
+    column.likeIgnoreCase("%" + escapeLike(text) + "%", '\\')
+
+  /** The filters of the advanced search. A title, director or star left empty and a year left out are ignored. */
+  private def searchCondition(title: String, year: Option[Int], director: String, star: String): Condition = {
+    val filters = List(
+      Option.when(title.nonEmpty)(containsText(MOVIES.TITLE, title)),
+      year.map(y => MOVIES.YEAR.eq(Int.box(y))),
+      Option.when(director.nonEmpty)(containsText(MOVIES.DIRECTOR, director)),
+      Option.when(star.nonEmpty)(
+        DSL.exists(
+          dsl
+            .selectOne()
+            .from(STARS_IN_MOVIES)
+            .join(STARS)
+            .on(STARS.ID.eq(STARS_IN_MOVIES.STARID))
+            .where(STARS_IN_MOVIES.MOVIEID.eq(MOVIES.ID))
+            .and(containsText(STARS.NAME, star))
+        )
+      )
+    ).flatten
+
+    filters.foldLeft[Condition](DSL.noCondition())(_.and(_))
+  }
+
+  /** Matches the titles that contain every word of a text. With `prefixLast`, the last word may be only the beginning
+    * of a word, as when someone is still typing. Nothing matches a text without words.
+    */
+  private def titleHasWords(text: String, prefixLast: Boolean): Condition = {
+    val words = text.toLowerCase.split("[^\\p{L}\\p{N}]+").filter(_.nonEmpty).toList
+    if (words.isEmpty) DSL.falseCondition()
+    else {
+      val query = words.zipWithIndex
+        .map { case (word, index) => if (prefixLast && index == words.size - 1) s"$word:*" else word }
+        .mkString(" & ")
+      DSL.condition("to_tsvector('simple', {0}) @@ to_tsquery('simple', {1})", MOVIES.TITLE, query)
+    }
   }
 
   /** Looks up a movie by ID, including its rating, genres, and cast, returning None if no movie has that ID. */
@@ -201,21 +243,50 @@ class MovieModel @Inject() (dsl: DSLContext) {
     sortBy: String = "title",
     sortOrder: String = "asc"
   ): List[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+    withGenresAndStars(
+      movieRows
+        .where(searchCondition(title, year, director, star))
+        .orderBy(sortFields(sortBy, sortOrder): _*)
+        .limit(math.max(pageSize, 1))
+        .offset((math.max(page, 1) - 1) * math.max(pageSize, 1))
+        .fetch()
+        .asScala
+        .toList
+    )
 
   /** Counts how many movies match the same filters as search, ignoring pagination. */
   def countSearch(title: String, year: Option[Int], director: String, star: String): Int =
-    throw new NotImplementedError("not implemented yet")
+    countOf(dsl.selectCount().from(MOVIES).where(searchCondition(title, year, director, star)))
 
   /** Returns a paginated page of movies whose title matches a full-text search query. */
   def fullTextSearch(query: String, page: Int = 1, pageSize: Int = 12): List[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+    withGenresAndStars(
+      movieRows
+        .where(titleHasWords(query, prefixLast = false))
+        .orderBy(sortFields("title", "asc"): _*)
+        .limit(math.max(pageSize, 1))
+        .offset((math.max(page, 1) - 1) * math.max(pageSize, 1))
+        .fetch()
+        .asScala
+        .toList
+    )
 
   /** Counts how many movies match a full-text search query. */
   def countFullTextSearch(query: String): Int =
-    throw new NotImplementedError("not implemented yet")
+    countOf(dsl.selectCount().from(MOVIES).where(titleHasWords(query, prefixLast = false)))
 
-  /** Returns up to 10 (id, title) pairs for movies matching a full-text search query, for autocomplete suggestions. */
+  /** Returns up to 10 (id, title) pairs for movies matching a full-text search query, for autocomplete suggestions. The
+    * last word of the query may be unfinished, so "casabl" suggests "Casablanca Driver".
+    */
   def autocomplete(query: String): List[(String, String)] =
-    throw new NotImplementedError("not implemented yet")
+    dsl
+      .select(MOVIES.ID, MOVIES.TITLE)
+      .from(MOVIES)
+      .where(titleHasWords(query, prefixLast = true))
+      .orderBy(sortFields("title", "asc"): _*)
+      .limit(10)
+      .fetch()
+      .asScala
+      .map(row => (row.get(MOVIES.ID), row.get(MOVIES.TITLE)))
+      .toList
 }
