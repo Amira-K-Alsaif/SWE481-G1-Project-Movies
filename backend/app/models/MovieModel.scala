@@ -1,7 +1,9 @@
 package models
 
 import javax.inject.{Inject, Singleton}
-import org.jooq.DSLContext
+import models.generated.Tables.{GENRES, GENRES_IN_MOVIES, MOVIES, RATINGS, STARS, STARS_IN_MOVIES}
+import org.jooq.{DSLContext, Record5}
+import scala.jdk.CollectionConverters._
 
 /** A single genre, as attached to a movie. */
 case class GenreSummary(id: Int, text: String)
@@ -23,9 +25,66 @@ case class MovieDetail(
 @Singleton
 class MovieModel @Inject() (dsl: DSLContext) {
 
+  /** The columns every movie list needs: the movie itself plus its rating (0 when it has none). */
+  private type MovieRow = Record5[String, String, Integer, String, java.lang.Double]
+
+  /** Builds full movie details from movie rows, loading the genres and the cast of all of them in two queries. */
+  private def withGenresAndStars(rows: List[MovieRow]): List[MovieDetail] = {
+    val ids = rows.map(_.value1())
+    if (ids.isEmpty) Nil
+    else {
+      val genres = dsl
+        .select(GENRES_IN_MOVIES.MOVIEID, GENRES.ID, GENRES.NAME)
+        .from(GENRES_IN_MOVIES)
+        .join(GENRES)
+        .on(GENRES.ID.eq(GENRES_IN_MOVIES.GENREID))
+        .where(GENRES_IN_MOVIES.MOVIEID.in(ids.asJava))
+        .orderBy(GENRES.NAME)
+        .fetch()
+        .asScala
+        .toList
+        .groupMap(_.value1())(r => GenreSummary(r.value2().intValue, r.value3()))
+
+      val stars = dsl
+        .select(STARS_IN_MOVIES.MOVIEID, STARS.ID, STARS.NAME)
+        .from(STARS_IN_MOVIES)
+        .join(STARS)
+        .on(STARS.ID.eq(STARS_IN_MOVIES.STARID))
+        .where(STARS_IN_MOVIES.MOVIEID.in(ids.asJava))
+        .orderBy(STARS.NAME)
+        .fetch()
+        .asScala
+        .toList
+        .groupMap(_.value1())(r => StarSummary(r.value2(), r.value3()))
+
+      rows.map { r =>
+        MovieDetail(
+          id = r.value1(),
+          title = r.value2(),
+          year = r.value3().intValue,
+          director = r.value4(),
+          rating = Option(r.value5()).map(_.doubleValue).getOrElse(0.0),
+          genres = genres.getOrElse(r.value1(), Nil),
+          stars = stars.getOrElse(r.value1(), Nil)
+        )
+      }
+    }
+  }
+
   /** Looks up a movie by ID, including its rating, genres, and cast, returning None if no movie has that ID. */
-  def findById(movieId: String): Option[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+  def findById(movieId: String): Option[MovieDetail] = {
+    val rows = dsl
+      .select(MOVIES.ID, MOVIES.TITLE, MOVIES.YEAR, MOVIES.DIRECTOR, RATINGS.RATING)
+      .from(MOVIES)
+      .leftJoin(RATINGS)
+      .on(RATINGS.MOVIEID.eq(MOVIES.ID))
+      .where(MOVIES.ID.eq(movieId))
+      .fetch()
+      .asScala
+      .toList
+
+    withGenresAndStars(rows).headOption
+  }
 
   /** Counts how many movies are tagged with a given genre. */
   def countByGenre(genreId: Int): Int =

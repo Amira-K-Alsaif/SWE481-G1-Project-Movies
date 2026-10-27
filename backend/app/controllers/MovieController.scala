@@ -4,8 +4,10 @@ import javax.inject._
 import play.api.mvc._
 import play.api.libs.json._
 import models.GenreModel
+import models.MovieDetail
 import models.MovieModel
 import models.StarModel
+import scala.util.control.NonFatal
 
 /** Controller for managing movies: search, details, genre, title, star info. */
 @Singleton
@@ -15,6 +17,24 @@ class MovieController @Inject() (
   movieModel: MovieModel,
   starModel: StarModel
 ) extends BaseController {
+
+  /** Runs an action's work and turns any failure (for example the database being down) into a clean 500 answer. */
+  private def safely(work: => Result): Result =
+    try work
+    catch {
+      case NonFatal(_) => InternalServerError(Json.obj("error" -> "Internal server error"))
+    }
+
+  /** A movie as the API returns it: its fields, rating, genres and stars. */
+  private def movieJson(movie: MovieDetail): JsObject = Json.obj(
+    "id"       -> movie.id,
+    "title"    -> movie.title,
+    "year"     -> movie.year,
+    "director" -> movie.director,
+    "rating"   -> movie.rating,
+    "genres"   -> JsArray(movie.genres.map(g => Json.obj("id" -> g.id, "text" -> g.text))),
+    "stars"    -> JsArray(movie.stars.map(s => Json.obj("starID" -> s.starID, "name" -> s.name)))
+  )
 
   /** Search for movies
     *
@@ -51,7 +71,12 @@ class MovieController @Inject() (
     *   DiCaprio" }, ... ] } 404 { "success": false, "error": "Movie not found" }
     */
   def movieDetail(movieID: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      movieModel.findById(movieID) match {
+        case Some(movie) => Ok(movieJson(movie))
+        case None        => NotFound(Json.obj("success" -> false, "error" -> "Movie not found"))
+      }
+    }
   }
 
   /** Get genres
@@ -65,7 +90,9 @@ class MovieController @Inject() (
     *   200 [ { "id": 5, "text": "Biography" }, ... ]
     */
   def getGenres() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      Ok(JsArray(genreModel.all().map(g => Json.obj("id" -> g.getId.intValue, "text" -> g.getName))))
+    }
   }
 
   /** Get movies by genre
@@ -119,7 +146,20 @@ class MovieController @Inject() (
     *   "title": "Inception" }, ... ] } 404 { "error": "Star not found" }
     */
   def starDetail(starID: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      starModel.findById(starID) match {
+        case Some(star) =>
+          Ok(
+            Json.obj(
+              "id"        -> star.id,
+              "name"      -> star.name,
+              "birthYear" -> star.birthYear.fold[JsValue](JsNull)(y => JsNumber(y)),
+              "movies"    -> JsArray(star.movies.map(m => Json.obj("id" -> m.id, "title" -> m.title)))
+            )
+          )
+        case None => NotFound(Json.obj("error" -> "Star not found"))
+      }
+    }
   }
 
   /** Full-text search on movie titles
