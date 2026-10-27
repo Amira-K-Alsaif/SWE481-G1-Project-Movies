@@ -41,13 +41,14 @@ export class MovieDetailComponent implements OnInit {
 
   /** Fetches the details of the movie from the backend. */
   private loadMovieDetails(): void {
-    this.movieService.getMovieDetails(this.movieId).subscribe();
+    this.movieService.getMovieDetails(this.movieId).subscribe((movie) => {
+      this.movie = movie;
+    });
   }
 
   /** The names of the movie's genres, separated by commas. */
-  // eslint-disable-next-line @typescript-eslint/class-literal-property-style
   get genreNames(): string {
-    return "";
+    return this.movie.genres.map((genre) => genre.text).join(", ");
   }
 
   /** Adds the movie to the cart. */
