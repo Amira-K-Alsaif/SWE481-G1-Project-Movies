@@ -50,7 +50,7 @@ PostgreSQL
 .
 ├── .github/workflows/
 │   ├── project-structure-check.yml  # Checks required folders exist
-│   ├── lint.yml                     # Lint & format checks on every PR to main
+│   ├── lint.yml                     # Lint & format checks on every PR to main and development
 │   └── tests.yml                    # Backend, frontend and end-to-end tests on every PR
 ├── DB/
 │   ├── database-schema.sql          # Tables, keys, and the employees table
@@ -168,7 +168,7 @@ The frontend starts on `http://localhost:4200`. The backend URL is set in `src/e
 
 ## Linting & Formatting
 
-Every pull request to `main` runs the **Lint & Format** workflow ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)). A PR cannot be merged until both checks pass.
+Every pull request to `main` or `development` runs the **Lint & Format** workflow ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)). A PR cannot be merged until both checks pass.
 
 | Part | Tool | Config file |
 |---|---|---|
@@ -198,7 +198,7 @@ In VS Code, install the **Scala (Metals)** extension and click **Import build** 
 
 ## Phase 3: Overview
 
-In Phase 3 the tests are written **before** the features, so they fail on purpose until the features are implemented in Phase 4. Every failure has a clear reason (`501 Not Implemented`, or `not implemented yet` from a model), never a syntax error or a broken test. Each part of the project has its own section below.
+In Phase 3 the tests are written **before** the features, so they fail on purpose until the features are implemented in Phase 4. Every failure is caused by a missing feature, never by a syntax error or a broken test. Most messages show it directly (`501 Not Implemented`, or `not implemented yet` from a model); in a few stress and frontend tests the message shows the effect instead, for example `0 was not equal to 200` (no request succeeded) or `no button "Remove" on the page` (the cart is empty). Each part of the project has its own section below.
 
 | Requirement | Where it is done |
 |---|---|
@@ -220,8 +220,8 @@ Results of the whole project in Phase 3 (all tests fail for the reason above, ex
 
 ### No hardcoded values in the tests and the CI
 
-- **Database:** the backend tests read `DB_DRIVER`, `DB_URL`, `DB_USER` and `DB_PASSWORD` from `conf/application.conf`, which reads them from `backend/.env` (ignored by Git). `build.sbt` reads the same values for `jooqCodegen`, and stops with a clear message when one is missing. It has no default password.
-- **Backend URL:** the end-to-end tests read it from `frontend/src/environments/environment.ts` (`backendBaseUrl`), the same place as the Angular app. In CI the backend URL is the `BACKEND_URL` variable of the workflow.
+- **Database:** the backend tests read `DB_URL`, `DB_USER` and `DB_PASSWORD` from the environment variables. Locally `sbt-dotenv` loads them from `backend/.env` (ignored by Git); in CI the workflow sets them. The app started by the User & Dashboard stress test also reads them through `conf/application.conf`. `build.sbt` reads the same values for `jooqCodegen`, and stops with a clear message when one is missing. It has no default password.
+- **Backend URL:** the end-to-end tests read it from `frontend/src/environments/environment.ts` (`backendBaseUrl`), the same place as the Angular app. In CI, the `BACKEND_URL` variable of the workflow is only used to wait until the backend is ready; the tests still read the URL from `environment.ts`.
 - **Frontend URL:** `frontend/playwright.config.ts` defines it once. It can be changed with the `FRONTEND_URL` environment variable (default `http://localhost:4200`).
 - **CI:** the `psql` commands read the `PG*` variables of the workflow. The database of the CI exists only while the job runs. `config/config.example.env` and `backend/.env.example` contain placeholders only.
 
@@ -259,7 +259,7 @@ In unit tests there is one test per function (or per endpoint), and all the inpu
 
 This part covers the Movies API (8 routes). The controllers and models are still the instructor's skeleton, so **most tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass. The tests run on every pull request to `main` and `development` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 
-In Phase 3 none of the 58 Movies backend tests pass. On the frontend, 8 of the 24 unit and integration tests pass (the behavior the skeleton already has), and 1 of the 16 Movies end-to-end tests passes.
+In Phase 3 none of the 64 Movies backend tests pass. On the frontend, 8 of the 24 unit and integration tests pass (the behavior the skeleton already has), and 1 of the 16 Movies end-to-end tests passes.
 
 ### Movies test types
 
@@ -318,7 +318,7 @@ npx playwright test                                      # end to end (backend m
 
 This part covers the Cart API (`GET/POST /api/v1/cart`, `POST /api/v1/cart/checkout`, `DELETE /api/v1/cart/:movieID`, `DELETE /api/v1/cart`) and the two home routes (`GET /` and `GET /api`). The Cart controllers and models are still the instructor's skeleton, so **most Cart tests fail on purpose**: they fail because the feature is not implemented yet (the API answers `501 Not Implemented`), not because of a mistake in the test. In Phase 4 the implementation is added and the same tests must pass.
 
-In Phase 3 none of the Cart backend tests pass, except the two Home tests (`GET /` and `GET /api`), and none of the Cart end-to-end tests pass. On the frontend, 9 of the 13 Cart unit and integration tests pass (the behavior the skeleton already has); the 4 that fail are the test that loads the cart on start and the 3 integration tests.
+In Phase 3 none of the Cart backend tests pass, except the two Home tests (`GET /` and `GET /api`), and none of the Cart end-to-end tests pass. On the frontend, 9 of the 13 Cart unit and integration tests pass (the behavior the skeleton already has); the 4 that fail are the test that loads the cart on start and the 3 integration tests. In a few Cart tests the message shows the effect of the missing feature and not the `501`: the stress and robustness tests fail with `0 was not equal to 200` (or 800, or 50) because no request succeeded, and the integration test that clicks Remove fails with `no button "Remove" on the page` because the cart is empty.
 
 ### Cart test types
 
@@ -519,3 +519,84 @@ DELETE FROM genres_in_movies WHERE movieId IN (SELECT id FROM movies WHERE id LI
 DELETE FROM movies WHERE id LIKE 'P3E%' OR title LIKE 'P3E%';
 DELETE FROM stars WHERE name LIKE 'P3E%';
 ```
+
+## Phase 4: Cart
+
+The Cart API is implemented in `CartController` and `CartModel`, and the pages `cart`, `checkout`, `confirmation` and `movie-list` are connected to it. The Phase 3 Cart tests were not changed.
+
+### Where the cart is kept
+
+Sessions and cookies belong to Phase 6, so the movies of the cart are kept in the memory of the backend. This is temporary: **the cart is shared by all visitors and is lost when the backend restarts**. In Phase 6 it moves to the session of each customer.
+
+### Behavior of the endpoints
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/v1/cart` | Answers `200` with the movies of the cart (`movieId` and `title`). A movie that is not in the database is left out. |
+| `POST /api/v1/cart` | Adds `movieId` and answers `200`. A movie that is already in the cart is not added twice. A body without `movieId` answers `400`. |
+| `DELETE /api/v1/cart/:movieID` | Removes the movie and answers `200`. |
+| `DELETE /api/v1/cart` | Empties the cart and answers `200`. |
+| `POST /api/v1/cart/checkout` | Checks that the card (number, first name, last name, expiration) exists and belongs to `customerId`. Then it records one sale per movie with today's date, empties the cart and answers `200`. A missing or empty field, or a card that does not match, answers `400` with `Invalid payment information`. When the database fails it answers `500`. |
+
+### Pages
+
+The cart page reloads the cart after every removal. The checkout page sends the movies of the cart with the payment, goes to `/confirmation` when the payment is accepted, and shows the error of the backend when it is refused. The movie list uses one search at a time: genre, then letter, then full text, then the title, year, director and star search.
+
+## Phase 4: XML import API
+
+`POST /api/v1/dashboard/import` lets an employee add movies, stars and genres in bulk from the Stanford movie XML files. It is implemented in `DashboardController.importXml` and `XmlImportModel`.
+
+### Request
+
+`multipart/form-data` with three files:
+
+| Field | File | What is read from it |
+|---|---|---|
+| `mains` | e.g. `mains243.xml` | Films: `<fid>` (movie id), `<t>` (title), `<year>`, `<dirn>` or `<dirname>` (director), `<cat>` (genres) |
+| `actors` | e.g. `actors63.xml` | Actors: `<stagename>`, `<dob>` (birth year, optional) |
+| `casts` | e.g. `casts124.xml` | Links: `<f>` (film id) and `<a>` (actor name) |
+
+### Responses
+
+| Status | Body | When |
+|---|---|---|
+| `200` | `{ "success": true, "moviesInserted": 3, "moviesSkipped": 2, "genresInserted": 1, "starsInserted": 2, "starsSkipped": 1, "errorCount": 0, "errors": [] }` | The import finished |
+| `400` | `{ "error": "Please upload all three files: mains, actors, casts" }` | A file is missing |
+| `400` | `{ "error": "Invalid XML file" }` | A file is not well-formed XML |
+| `500` | `{ "error": "The import failed, nothing was saved" }` | The database failed during the import |
+
+### How it works
+
+- Movies already in the database (same id) and actors already in the database (same name) are skipped and counted in `moviesSkipped` and `starsSkipped`. Existing genres are reused.
+- Invalid entries (no title, a year that is not a number, a cast with an unknown film or actor, etc.) are skipped and listed in `errors`. The valid entries are still imported. `errors` shows the first 100 messages; `errorCount` is the full number.
+- An actor with an invalid birth year is added without it, and the problem is listed in `errors`.
+- New stars get the next free id in the `nm0000000` format.
+- The whole import runs in one transaction: if the database fails in the middle, nothing from the files is saved.
+- The XML parser never loads external entities or external DTDs, so a file cannot make the server read local files (XXE).
+
+## Phase 4: Movies
+
+The Movies API is implemented in `MovieController`, `MovieModel`, `StarModel` and `GenreModel`, and the pages `movie-detail` and `star-detail` show the data of the backend. The Phase 3 Movies tests were not changed, except one check in `frontend/e2e/movies.spec.ts` that now uses `.first()`, because "Woody Allen" appears on the page as both the director and a star.
+
+The Movies part does not use any external API, so there is nothing to document for one.
+
+### Behavior of the endpoints
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/v1/movie/search` | Body `{ "search": { "title", "year", "director", "star", "page", "pageSize", "sortBy", "sortOrder" } }`. The title, director and star match part of the text, ignoring case. The fields that are filled in must all match, and the empty ones are ignored. Answers `200` with `movies` and `totalCount`. A body without `search` answers `400`. |
+| `GET /api/v1/movie/movie/:id` | Answers `200` with the movie (rating, genres and stars). A movie without a rating shows `0`. An unknown movie answers `404` with `Movie not found`. |
+| `GET /api/v1/movie/genres` | Answers `200` with all the genres (`id` and `text`). |
+| `GET /api/v1/movie/genre/:genre` | A page of the movies of the genre. A genre that is not a number answers `400`. |
+| `GET /api/v1/movie/title/:title` | A page of the movies whose title starts with the text (a letter, for example). |
+| `GET /api/v1/movie/star/:id` | Answers `200` with the star (`birthYear` is `null` when unknown) and the movies of the star, ordered by title. An unknown star answers `404` with `Star not found`. |
+| `GET /api/v1/movie/fulltext?q=` | A page of the movies whose title contains every word of `q`. A missing or empty `q` answers `400` with `Query is required`. |
+| `GET /api/v1/movie/autocomplete?q=` | Answers `[]` when `q` has less than 3 characters. Otherwise up to 10 suggestions (`id` and `title`). The last word may be unfinished, so `casabl` suggests `Casablanca Driver`. |
+
+### Lists
+
+The list endpoints answer `{ "movies": [...], "totalCount": n }`. They use `page` (default 1) and `pageSize` (default 12). The genre, title and search lists also use `sortBy` (`title`, `rating` or `year`, default `title`) and `sortOrder` (`asc` or `desc`, default `asc`). Titles are sorted ignoring case, movies without a rating come last when sorting by rating descending, and the movie ID breaks ties so a movie never moves between two pages.
+
+The genres and stars of a whole page are loaded in two queries, not two per movie. The genres of a movie keep the order they have in the data.
+
+When the database fails, every endpoint answers `500` with `{ "error": "Internal server error" }`.

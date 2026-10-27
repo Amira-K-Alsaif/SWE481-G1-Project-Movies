@@ -37,6 +37,8 @@ export class StarDetailComponent implements OnInit {
 
   /** Fetches the details of the star from the backend. */
   private loadStarDetails(): void {
-    this.movieService.getStarDetails(this.starId).subscribe();
+    this.movieService.getStarDetails(this.starId).subscribe((star) => {
+      this.star = star;
+    });
   }
 }

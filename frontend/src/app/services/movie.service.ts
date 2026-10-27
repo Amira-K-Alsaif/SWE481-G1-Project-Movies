@@ -23,7 +23,9 @@ export class MovieService {
   loadGenres(): void {
     this.http
       .get<GenresResponse[]>(`${this.baseUrl}/api/v1/movie/genres`)
-      .subscribe();
+      .subscribe((genres) => {
+        this.genres = genres;
+      });
   }
 
   /** Fetches the details of a star, including the movies they appear in. */

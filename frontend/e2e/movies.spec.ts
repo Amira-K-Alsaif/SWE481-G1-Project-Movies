@@ -71,7 +71,7 @@ test.describe("Movie page", () => {
     await expect(
       page.getByRole("heading", { name: "Match Point" }),
     ).toBeVisible();
-    await expect(page.getByText("Woody Allen")).toBeVisible();
+    await expect(page.getByText("Woody Allen").first()).toBeVisible();
     await expect(page.getByText("2005")).toBeVisible();
     await expect(page.getByText("Romance, Drama, Thriller")).toBeVisible();
     await expect(
