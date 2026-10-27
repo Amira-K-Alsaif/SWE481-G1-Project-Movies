@@ -91,7 +91,7 @@ class MovieModel @Inject() (dsl: DSLContext) {
     val primary: SortField[_] = sortBy match {
       case "rating" => if (descending) RATINGS.RATING.desc().nullsLast() else RATINGS.RATING.asc().nullsFirst()
       case "year"   => if (descending) MOVIES.YEAR.desc() else MOVIES.YEAR.asc()
-      case _        =>
+      case _ =>
         val title: Field[String] = DSL.field("lower({0}) collate \"C\"", classOf[String], MOVIES.TITLE)
         if (descending) title.desc() else title.asc()
     }
