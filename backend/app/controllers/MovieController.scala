@@ -36,6 +36,18 @@ class MovieController @Inject() (
     "stars"    -> JsArray(movie.stars.map(s => Json.obj("starID" -> s.starID, "name" -> s.name)))
   )
 
+  /** A page of movies with the total number of matches, as the list endpoints return them. */
+  private def moviesPage(movies: List[MovieDetail], totalCount: Int): Result =
+    Ok(Json.obj("movies" -> JsArray(movies.map(movieJson)), "totalCount" -> totalCount))
+
+  /** A number from the query string, or a default when it is missing or not a number. */
+  private def queryInt(name: String, default: Int)(implicit request: RequestHeader): Int =
+    request.getQueryString(name).flatMap(_.toIntOption).getOrElse(default)
+
+  /** A text from the query string, or a default when it is missing. */
+  private def queryText(name: String, default: String)(implicit request: RequestHeader): String =
+    request.getQueryString(name).getOrElse(default)
+
   /** Search for movies
     *
     * Logic:
@@ -110,7 +122,20 @@ class MovieController @Inject() (
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
   def moviesByGenre(genre: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    genre.toIntOption match {
+      case None => BadRequest(Json.obj("error" -> "Genre must be a number"))
+      case Some(genreId) =>
+        safely {
+          val movies = movieModel.findByGenreOptimized(
+            genreId,
+            queryInt("page", 1),
+            queryInt("pageSize", 12),
+            queryText("sortBy", "title"),
+            queryText("sortOrder", "asc")
+          )
+          moviesPage(movies, movieModel.countByGenre(genreId))
+        }
+    }
   }
 
   /** Get movies by title (alphabet)
@@ -129,7 +154,16 @@ class MovieController @Inject() (
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
   def moviesByTitle(title: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      val movies = movieModel.findByTitleOptimized(
+        title,
+        queryInt("page", 1),
+        queryInt("pageSize", 12),
+        queryText("sortBy", "title"),
+        queryText("sortOrder", "asc")
+      )
+      moviesPage(movies, movieModel.countByTitle(title))
+    }
   }
 
   /** Get star details

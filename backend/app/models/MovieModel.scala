@@ -2,7 +2,8 @@ package models
 
 import javax.inject.{Inject, Singleton}
 import models.generated.Tables.{GENRES, GENRES_IN_MOVIES, MOVIES, RATINGS, STARS, STARS_IN_MOVIES}
-import org.jooq.{DSLContext, Record5}
+import org.jooq.{Condition, DSLContext, Field, Record1, Record5, ResultQuery, SelectJoinStep, SortField}
+import org.jooq.impl.DSL
 import scala.jdk.CollectionConverters._
 
 /** A single genre, as attached to a movie. */
@@ -71,28 +72,62 @@ class MovieModel @Inject() (dsl: DSLContext) {
     }
   }
 
-  /** Looks up a movie by ID, including its rating, genres, and cast, returning None if no movie has that ID. */
-  def findById(movieId: String): Option[MovieDetail] = {
-    val rows = dsl
+  /** Every movie with its rating, ready to be filtered, sorted and paged. */
+  private def movieRows: SelectJoinStep[MovieRow] =
+    dsl
       .select(MOVIES.ID, MOVIES.TITLE, MOVIES.YEAR, MOVIES.DIRECTOR, RATINGS.RATING)
       .from(MOVIES)
       .leftJoin(RATINGS)
       .on(RATINGS.MOVIEID.eq(MOVIES.ID))
-      .where(MOVIES.ID.eq(movieId))
-      .fetch()
-      .asScala
-      .toList
+
+  /** The ORDER BY of a movie list. Anything other than rating or year sorts by title, ignoring case, and anything other
+    * than "desc" sorts ascending. The ID breaks ties so that a movie never moves between two pages.
+    */
+  private def sortFields(sortBy: String, sortOrder: String): List[SortField[_]] = {
+    val descending = sortOrder.equalsIgnoreCase("desc")
+    val primary: SortField[_] = sortBy match {
+      case "rating" => if (descending) RATINGS.RATING.desc().nullsLast() else RATINGS.RATING.asc().nullsFirst()
+      case "year"   => if (descending) MOVIES.YEAR.desc() else MOVIES.YEAR.asc()
+      case _        =>
+        val title: Field[String] = DSL.field("lower({0}) collate \"C\"", classOf[String], MOVIES.TITLE)
+        if (descending) title.desc() else title.asc()
+    }
+    List(primary, MOVIES.ID.asc())
+  }
+
+  /** Counts the rows of a COUNT query, 0 when it returns nothing. */
+  private def countOf(query: ResultQuery[Record1[Integer]]): Int =
+    Option(query.fetchOne(0, classOf[Integer])).map(_.intValue).getOrElse(0)
+
+  /** Matches the titles that start with a given text, ignoring case. The LIKE wildcards in the text are escaped. */
+  private def titleStartsWith(prefix: String): Condition = {
+    val escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    MOVIES.TITLE.likeIgnoreCase(escaped + "%", '\\')
+  }
+
+  /** Looks up a movie by ID, including its rating, genres, and cast, returning None if no movie has that ID. */
+  def findById(movieId: String): Option[MovieDetail] = {
+    val rows = movieRows.where(MOVIES.ID.eq(movieId)).fetch().asScala.toList
 
     withGenresAndStars(rows).headOption
   }
 
   /** Counts how many movies are tagged with a given genre. */
   def countByGenre(genreId: Int): Int =
-    throw new NotImplementedError("not implemented yet")
+    countOf(dsl.selectCount().from(GENRES_IN_MOVIES).where(GENRES_IN_MOVIES.GENREID.eq(Int.box(genreId))))
 
   /** Returns full detail for every movie tagged with a given genre. */
   def findByGenre(genreId: Int): List[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+    withGenresAndStars(
+      movieRows
+        .join(GENRES_IN_MOVIES)
+        .on(GENRES_IN_MOVIES.MOVIEID.eq(MOVIES.ID))
+        .where(GENRES_IN_MOVIES.GENREID.eq(Int.box(genreId)))
+        .orderBy(sortFields("title", "asc"): _*)
+        .fetch()
+        .asScala
+        .toList
+    )
 
   /** Returns a paginated, sorted page of movies tagged with a given genre. Genres and stars for the whole page are
     * batched into a fixed number of queries regardless of page size, rather than queried once per movie.
@@ -104,15 +139,33 @@ class MovieModel @Inject() (dsl: DSLContext) {
     sortBy: String = "title",
     sortOrder: String = "asc"
   ): List[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+    withGenresAndStars(
+      movieRows
+        .join(GENRES_IN_MOVIES)
+        .on(GENRES_IN_MOVIES.MOVIEID.eq(MOVIES.ID))
+        .where(GENRES_IN_MOVIES.GENREID.eq(Int.box(genreId)))
+        .orderBy(sortFields(sortBy, sortOrder): _*)
+        .limit(math.max(pageSize, 1))
+        .offset((math.max(page, 1) - 1) * math.max(pageSize, 1))
+        .fetch()
+        .asScala
+        .toList
+    )
 
   /** Returns full detail for every movie whose title starts with a given letter/prefix. */
   def findByTitle(letter: String): List[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+    withGenresAndStars(
+      movieRows
+        .where(titleStartsWith(letter))
+        .orderBy(sortFields("title", "asc"): _*)
+        .fetch()
+        .asScala
+        .toList
+    )
 
   /** Counts how many movies have a title starting with a given letter/prefix. */
   def countByTitle(letter: String): Int =
-    throw new NotImplementedError("not implemented yet")
+    countOf(dsl.selectCount().from(MOVIES).where(titleStartsWith(letter)))
 
   /** Returns a paginated, sorted page of movies whose title starts with a given letter/prefix, batched the same way as
     * findByGenreOptimized.
@@ -124,7 +177,16 @@ class MovieModel @Inject() (dsl: DSLContext) {
     sortBy: String = "title",
     sortOrder: String = "asc"
   ): List[MovieDetail] =
-    throw new NotImplementedError("not implemented yet")
+    withGenresAndStars(
+      movieRows
+        .where(titleStartsWith(letter))
+        .orderBy(sortFields(sortBy, sortOrder): _*)
+        .limit(math.max(pageSize, 1))
+        .offset((math.max(page, 1) - 1) * math.max(pageSize, 1))
+        .fetch()
+        .asScala
+        .toList
+    )
 
   /** Returns a paginated, sorted page of movies matching any combination of title/year/director/star filters. Any
     * filter left empty/None is ignored.
