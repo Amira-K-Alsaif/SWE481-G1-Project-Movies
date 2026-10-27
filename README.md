@@ -573,3 +573,30 @@ The cart page reloads the cart after every removal. The checkout page sends the 
 - New stars get the next free id in the `nm0000000` format.
 - The whole import runs in one transaction: if the database fails in the middle, nothing from the files is saved.
 - The XML parser never loads external entities or external DTDs, so a file cannot make the server read local files (XXE).
+
+## Phase 4: Movies
+
+The Movies API is implemented in `MovieController`, `MovieModel`, `StarModel` and `GenreModel`, and the pages `movie-detail` and `star-detail` show the data of the backend. The Phase 3 Movies tests were not changed, except one check in `frontend/e2e/movies.spec.ts` that now uses `.first()`, because "Woody Allen" appears on the page as both the director and a star.
+
+The Movies part does not use any external API, so there is nothing to document for one.
+
+### Behavior of the endpoints
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/v1/movie/search` | Body `{ "search": { "title", "year", "director", "star", "page", "pageSize", "sortBy", "sortOrder" } }`. The title, director and star match part of the text, ignoring case. The fields that are filled in must all match, and the empty ones are ignored. Answers `200` with `movies` and `totalCount`. A body without `search` answers `400`. |
+| `GET /api/v1/movie/movie/:id` | Answers `200` with the movie (rating, genres and stars). A movie without a rating shows `0`. An unknown movie answers `404` with `Movie not found`. |
+| `GET /api/v1/movie/genres` | Answers `200` with all the genres (`id` and `text`). |
+| `GET /api/v1/movie/genre/:genre` | A page of the movies of the genre. A genre that is not a number answers `400`. |
+| `GET /api/v1/movie/title/:title` | A page of the movies whose title starts with the text (a letter, for example). |
+| `GET /api/v1/movie/star/:id` | Answers `200` with the star (`birthYear` is `null` when unknown) and the movies of the star, ordered by title. An unknown star answers `404` with `Star not found`. |
+| `GET /api/v1/movie/fulltext?q=` | A page of the movies whose title contains every word of `q`. A missing or empty `q` answers `400` with `Query is required`. |
+| `GET /api/v1/movie/autocomplete?q=` | Answers `[]` when `q` has less than 3 characters. Otherwise up to 10 suggestions (`id` and `title`). The last word may be unfinished, so `casabl` suggests `Casablanca Driver`. |
+
+### Lists
+
+The list endpoints answer `{ "movies": [...], "totalCount": n }`. They use `page` (default 1) and `pageSize` (default 12). The genre, title and search lists also use `sortBy` (`title`, `rating` or `year`, default `title`) and `sortOrder` (`asc` or `desc`, default `asc`). Titles are sorted ignoring case, movies without a rating come last when sorting by rating descending, and the movie ID breaks ties so a movie never moves between two pages.
+
+The genres and stars of a whole page are loaded in two queries, not two per movie. The genres of a movie keep the order they have in the data.
+
+When the database fails, every endpoint answers `500` with `{ "error": "Internal server error" }`.
