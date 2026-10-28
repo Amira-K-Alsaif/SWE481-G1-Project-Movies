@@ -125,6 +125,7 @@
         *ngFor="let letter of browseLetters"
         [routerLink]="['/movies']"
         [queryParams]="{ letter: letter }"
+        style="min-width: 2.4rem"
       >
         {{ letter }}
       </a>
