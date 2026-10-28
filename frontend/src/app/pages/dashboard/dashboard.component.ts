@@ -53,9 +53,12 @@ export class DashboardComponent implements OnInit {
     this.loadMetadata();
   }
 
-  /** Logs the employee out. */
+  /** Logs the employee out, then goes back to the employee login page. */
   onLogout() {
-    this.dashboardService.logout().subscribe();
+    this.dashboardService.logout().subscribe({
+      next: () => this.router.navigate(["/dashboard/login"]),
+      error: () => this.router.navigate(["/dashboard/login"]),
+    });
   }
 
   /** Inserts a new star from the star form. */

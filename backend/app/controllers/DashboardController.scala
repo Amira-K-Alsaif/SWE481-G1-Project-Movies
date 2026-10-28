@@ -7,11 +7,13 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.jooq.{Configuration, DSLContext}
 import org.w3c.dom.{Document, Element}
 import org.xml.sax.helpers.DefaultHandler
+import play.api.Logger
 import play.api.mvc._
 import play.api.libs.json._
-import models.{EmployeeModel, XmlImportModel}
+import models.{EmployeeModel, MovieAlreadyExistsException, XmlImportModel}
 import scala.collection.mutable
 import scala.util.Try
+import scala.util.control.NonFatal
 
 /** Controller for employee dashboard actions: login, star/movie management, XML import. */
 @Singleton
@@ -36,7 +38,18 @@ class DashboardController @Inject() (
     *   200 { "email": "employee@example.com", "fullname": "Jane Smith" } 401 { "error": "Invalid credentials" }
     */
   def login() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    val invalidCredentials = Unauthorized(Json.obj("error" -> "Invalid credentials"))
+    safely("Employee login") {
+      // The values are passed unchanged: the query binds them as parameters
+      (textField("email"), textField("password")) match {
+        case (Some(email), Some(password)) =>
+          employeeModel
+            .authenticate(email, password)
+            .map(e => Ok(Json.obj("email" -> e.email, "fullname" -> e.fullname)))
+            .getOrElse(invalidCredentials)
+        case _ => invalidCredentials
+      }
+    }
   }
 
   /** Employee logout
@@ -50,7 +63,8 @@ class DashboardController @Inject() (
     *   200 { "success": true }
     */
   def logout() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    // No server session yet (Phase 6), so there is nothing to end here
+    Ok(Json.obj("success" -> true))
   }
 
   /** Authenticate employee session
@@ -82,7 +96,17 @@ class DashboardController @Inject() (
     *   name is required" }
     */
   def insertStar() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    (textField("name").map(_.trim), optionalField("birthYear")) match {
+      case (None, _)                                => badRequest("Star name is required")
+      case (Some(name), _) if name.length > MaxName => badRequest("Star name is too long")
+      case (Some(name), birthYear) if birthYear.exists(year => wholeNumber(year, 1, currentYear).isEmpty) =>
+        badRequest("Invalid birth year")
+      case (Some(name), birthYear) =>
+        safely("Insert star") {
+          val id = employeeModel.insertStar(name, birthYear.flatMap(wholeNumber(_, 1, currentYear)))
+          Ok(Json.obj("success" -> true, "id" -> id, "message" -> s"Star '$name' added successfully"))
+        }
+    }
   }
 
   /** Get database metadata
@@ -96,7 +120,19 @@ class DashboardController @Inject() (
     *   200 [ { "table": "movies", "columns": [ { "name": "id", "type": "character varying" }, ... ] }, ... ]
     */
   def getMetadata() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely("Metadata") {
+      val rows = employeeModel.getMetadata()
+      // One entry per table, in the order the rows come in, with its columns in their order
+      val tables = rows.map(_("table")).distinct.map { table =>
+        Json.obj(
+          "table" -> table,
+          "columns" -> rows
+            .filter(_("table") == table)
+            .map(row => Json.obj("name" -> row("column"), "type" -> row("type")))
+        )
+      }
+      Ok(JsArray(tables))
+    }
   }
 
   /** Add a new movie
@@ -115,8 +151,68 @@ class DashboardController @Inject() (
     *   "All fields are required" }
     */
   def addMovie() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    val texts = Seq("title", "director", "starName", "genreName").map(field => textField(field).map(_.trim))
+    (texts, optionalField("year")) match {
+      case (Seq(Some(title), Some(director), Some(starName), Some(genreName)), Some(yearValue)) =>
+        val tooLong = Seq(
+          "Title"      -> (title, MaxName),
+          "Director"   -> (director, MaxName),
+          "Star name"  -> (starName, MaxName),
+          "Genre name" -> (genreName, MaxGenre)
+        ).collectFirst { case (label, (text, max)) if text.length > max => label }
+        (wholeNumber(yearValue, 1, currentYear + 10), tooLong) match {
+          case (None, _)        => badRequest("Invalid year")
+          case (_, Some(label)) => badRequest(s"$label is too long")
+          case (Some(year), None) =>
+            safely("Add movie") {
+              try {
+                val id = employeeModel.addMovie(title, year, director, starName, genreName)
+                Ok(Json.obj("success" -> true, "id" -> id, "message" -> s"Movie '$title' added successfully"))
+              } catch {
+                case _: MovieAlreadyExistsException => Conflict(Json.obj("error" -> "Movie already exists"))
+              }
+            }
+        }
+      case _ => badRequest("All fields are required")
+    }
   }
+
+  private val logger = Logger(getClass)
+
+  /** Runs an action's work and turns any failure (for example the database being down) into a clean 500 answer. The
+    * cause is only logged on the server, never sent to the client.
+    */
+  private def safely(action: String)(work: => Result): Result =
+    try work
+    catch {
+      case NonFatal(error) =>
+        logger.error(s"$action failed", error)
+        InternalServerError(Json.obj("error" -> "Internal server error"))
+    }
+
+  /** The text of `field` in the JSON body, unchanged, or None when the body is not JSON or the field is missing, not a
+    * string or blank.
+    */
+  private def textField(field: String)(implicit request: Request[AnyContent]): Option[String] =
+    request.body.asJson.flatMap(json => (json \ field).asOpt[String]).filter(_.trim.nonEmpty)
+
+  /** The value of `field` in the JSON body, or None when the body is not JSON or the field is missing or null. */
+  private def optionalField(field: String)(implicit request: Request[AnyContent]): Option[JsValue] =
+    request.body.asJson.flatMap(json => (json \ field).toOption).filterNot(_ == JsNull)
+
+  /** The value as a whole number between `min` and `max`, or None when it is text, a fraction or out of range. */
+  private def wholeNumber(value: JsValue, min: Int, max: Int): Option[Int] = value match {
+    case JsNumber(n) if n.isValidInt && n.toInt >= min && n.toInt <= max => Some(n.toInt)
+    case _                                                               => None
+  }
+
+  private def currentYear: Int = java.time.Year.now().getValue
+
+  private def badRequest(error: String): Result = BadRequest(Json.obj("error" -> error))
+
+  /** The longest text the database columns accept: stars.name, movies.title, movies.director and genres.name. */
+  private val MaxName  = 100
+  private val MaxGenre = 32
 
   /** Bulk-import movies from XML
     *

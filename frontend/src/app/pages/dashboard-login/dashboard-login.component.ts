@@ -1,5 +1,6 @@
 import { Component } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { HttpErrorResponse } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterModule } from "@angular/router";
 import { DashboardService } from "../../services/dashboard.service";
@@ -20,11 +21,20 @@ export class DashboardLoginComponent {
     private router: Router,
   ) {}
 
+  /** Sends the form, then goes to /dashboard; shows the backend's error, or a friendly message when the server fails. */
   onLogin() {
     this.errorMessage = "";
+    if (!this.email.trim() || !this.password) {
+      this.errorMessage = "Please enter your email and password.";
+      return;
+    }
     this.dashboardService.login(this.email, this.password).subscribe({
       next: () => this.router.navigate(["/dashboard"]),
-      error: () => (this.errorMessage = "Invalid email or password"),
+      error: (error: HttpErrorResponse) =>
+        (this.errorMessage =
+          typeof error.error?.error === "string"
+            ? error.error.error
+            : "Something went wrong. Please try again later."),
     });
   }
 }

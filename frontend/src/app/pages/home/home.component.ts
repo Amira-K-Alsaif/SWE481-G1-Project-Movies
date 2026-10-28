@@ -40,9 +40,12 @@ export class HomeComponent implements OnInit {
     this.movieService.loadGenres();
   }
 
-  /** Logs the user out. */
+  /** Logs the user out, then goes back to the login page. */
   onLogout() {
-    this.authService.logout().subscribe();
+    this.authService.logout().subscribe({
+      next: () => this.router.navigate(["/"]),
+      error: () => this.router.navigate(["/"]),
+    });
   }
 
   /** The genres loaded by the movie service. */
