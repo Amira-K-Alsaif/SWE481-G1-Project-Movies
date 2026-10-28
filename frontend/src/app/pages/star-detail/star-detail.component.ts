@@ -26,7 +26,10 @@ export class StarDetailComponent implements OnInit {
 
   /** Logs the user out. */
   onLogout() {
-    this.authService.logout().subscribe();
+    this.authService.logout().subscribe({
+      next: () => this.router.navigate(["/"]),
+      error: () => this.router.navigate(["/"]),
+    });
   }
 
   /** Reads the star id from the route and loads the star details. */
