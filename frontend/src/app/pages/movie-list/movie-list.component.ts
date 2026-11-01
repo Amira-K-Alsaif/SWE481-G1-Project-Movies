@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { Component, Injector, OnInit, inject } from "@angular/core";
+import { CommonModule, Location } from "@angular/common";
 import { RouterModule, ActivatedRoute, Params } from "@angular/router";
 import { FormsModule } from "@angular/forms";
 import { Observable, skip } from "rxjs";
@@ -8,6 +8,7 @@ import { MovieService } from "../../services/movie.service";
 import { MovieDetailResponse, PAGE_SIZE } from "../../models/models";
 import { NgIconComponent } from "@ng-icons/core";
 import { AuthService } from "../../services/auth.service";
+import { CartService } from "../../services/cart.service";
 
 @Component({
   selector: "app-movie-list",
@@ -43,6 +44,8 @@ export class MovieListComponent implements OnInit {
   };
 
   private movieService = inject(MovieService);
+  private injector = inject(Injector);
+  private location = inject(Location);
 
   constructor(
     private authService: AuthService,
@@ -67,9 +70,14 @@ export class MovieListComponent implements OnInit {
     this.loadMovies();
     this.route.queryParams.pipe(skip(1)).subscribe((params) => {
       this.applyQueryParams(params);
-      this.currentPage = 1;
       this.loadMovies();
     });
+  }
+
+  /** Adds a movie to the shopping cart. */
+  addToCart(movieId: string) {
+    // Looked up on click, so the list only creates the cart service when it is used
+    this.injector.get(CartService).addToCart(movieId).subscribe();
   }
 
   /** Handles a change of the sort field or order: shows the first page with the new sorting. */
@@ -90,6 +98,8 @@ export class MovieListComponent implements OnInit {
    * title, year, director and star search when none of them is active.
    */
   loadMovies() {
+    this.rememberListState();
+
     let search: Observable<{
       movies: MovieDetailResponse[];
       totalCount: number;
@@ -170,5 +180,41 @@ export class MovieListComponent implements OnInit {
     this.filters.year = params["year"] && !Number.isNaN(year) ? year : null;
     this.filters.director = params["director"] ?? "";
     this.filters.star = params["star"] ?? "";
+
+    const page = Number(params["page"]);
+    const pageSize = Number(params["pageSize"]);
+    this.filters.sortBy = params["sortBy"] === "rating" ? "rating" : "title";
+    this.filters.sortOrder = params["sortOrder"] === "desc" ? "desc" : "asc";
+    this.currentPage = Number.isInteger(page) && page > 0 ? page : 1;
+    this.moviesPerPage =
+      Number.isInteger(pageSize) && pageSize > 0 && pageSize <= 100
+        ? pageSize
+        : PAGE_SIZE;
+  }
+
+  /**
+   * Keeps the current search, sorting and page in the URL and in the movie service, so the browser's back button and
+   * the "Back to Movies" link of the movie and star pages return to the same list.
+   */
+  private rememberListState() {
+    const f = this.filters;
+    const params: Params = {
+      sortBy: f.sortBy,
+      sortOrder: f.sortOrder,
+      page: this.currentPage,
+      pageSize: this.moviesPerPage,
+    };
+    if (f.genre !== null) params["genre"] = f.genre;
+    if (f.genreText) params["genreText"] = f.genreText;
+    if (f.letter) params["letter"] = f.letter;
+    if (f.fulltext) params["fulltext"] = f.fulltext;
+    if (f.title) params["title"] = f.title;
+    if (f.year !== null) params["year"] = f.year;
+    if (f.director) params["director"] = f.director;
+    if (f.star) params["star"] = f.star;
+
+    this.movieService.lastListParams = params;
+    const url = this.router.createUrlTree(["/movies"], { queryParams: params });
+    this.location.replaceState(this.router.serializeUrl(url));
   }
 }

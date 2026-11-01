@@ -35,6 +35,11 @@ export class MovieDetailComponent implements OnInit {
     });
   }
 
+  /** The search, sorting and page of the last movie list, for "Back to Movies". */
+  get listParams() {
+    return this.movieService.lastListParams;
+  }
+
   /** Reads the movie id from the route and loads the movie details. */
   ngOnInit() {
     this.movieId = this.route.snapshot.params["id"];
