@@ -32,6 +32,11 @@ export class StarDetailComponent implements OnInit {
     });
   }
 
+  /** The search, sorting and page of the last movie list, for "Back to Movies". */
+  get listParams() {
+    return this.movieService.lastListParams;
+  }
+
   /** Reads the star id from the route and loads the star details. */
   ngOnInit() {
     this.starId = this.route.snapshot.params["id"];

@@ -82,6 +82,10 @@
               ><span *ngIf="!last">, </span>
             </ng-container>
           </p>
+
+          <button type="button" (click)="addToCart(movie.id)">
+            Add to Cart
+          </button>
         </div>
       </div>
     </div>

@@ -10,7 +10,9 @@
   <!-- Header -->
   <div>
     <div>
-      <a routerLink="/movies"> ← Back to Movies </a>
+      <a [routerLink]="['/movies']" [queryParams]="listParams">
+        ← Back to Movies
+      </a>
       <h1>{{ movie.title }}</h1>
       <div>
         <span> {{ movie.rating }} / 10</span>
