@@ -103,13 +103,28 @@ All endpoints are defined in [`backend/conf/routes`](backend/conf/routes) and do
 ## Database Setup
 
 1. Install PostgreSQL.
-2. Create a local database named `moviedb`.
-3. Run `DB/database-schema.sql`.
-4. Run `DB/data-loading.sql`.
+2. Create a local database named `moviedb`:
+
+   ```bash
+   psql -U postgres -c "CREATE DATABASE moviedb;"
+   ```
+
+3. Create the tables. `-d moviedb` makes the script run in the `moviedb` database:
+
+   ```bash
+   psql -U postgres -d moviedb -f DB/database-schema.sql
+   ```
+
+4. Load the IMDb data into the same database:
+
+   ```bash
+   psql -U postgres -d moviedb -f DB/data-loading.sql
+   ```
+
 5. Verify the data:
 
-   ```sql
-   SELECT COUNT(*) FROM movies;
+   ```bash
+   psql -U postgres -d moviedb -c "SELECT COUNT(*) FROM movies;"
    ```
 
    Expected result: `9052`
@@ -327,7 +342,7 @@ In Phase 3 none of the Cart backend tests pass, except the two Home tests (`GET 
 | Backend unit (controller) | ScalaTest + Play, stubbed `CartModel` | One test per endpoint (5 tests): status code and JSON of view, add, delete, clear and checkout (the checkout test covers a valid and an invalid card) | [`backend/test/unit/controllers/CartControllerSpec.scala`](backend/test/unit/controllers/CartControllerSpec.scala) |
 | Backend unit (checkout) | ScalaTest + Play, stubbed `CartModel` that accepts one card | Two tests. The first: a valid payment records the sale of the movies of the cart; empty payment fields, or only an empty card number, answer 400 `Invalid payment information` and record nothing. The second: a first name, a last name or both that are missing or empty (6 cases) answer the same 400 and record nothing | [`backend/test/unit/controllers/CartCheckoutSpec.scala`](backend/test/unit/controllers/CartCheckoutSpec.scala) |
 | Backend unit (model) | ScalaTest + jOOQ `MockConnection` | One test per function: `validateCard` answers `false` when no card matches; `recordSales` writes the sales of the cart movies and nothing for an empty cart | [`backend/test/unit/models/CartModelSpec.scala`](backend/test/unit/models/CartModelSpec.scala) |
-| Backend unit (home) | ScalaTest + Play | `GET /` and `GET /api` answer 200 with the list of endpoints | [`backend/test/controllers/HomeControllerSpec.scala`](backend/test/controllers/HomeControllerSpec.scala) |
+| Backend unit (home) | ScalaTest + Play | `GET /` and `GET /api` answer 200 with the list of endpoints | [`backend/test/unit/controllers/HomeControllerSpec.scala`](backend/test/unit/controllers/HomeControllerSpec.scala) |
 | Backend integration (API) | ScalaTest + running app + real PostgreSQL | Checkout over HTTP with the real IMDb data: a card that exists answers 200 and records one sale per movie, an unknown card answers 400 and records nothing (the sales written by the test are deleted) | [`backend/test/integration/CartCheckoutRealDatabaseSpec.scala`](backend/test/integration/CartCheckoutRealDatabaseSpec.scala) |
 | Stress | ScalaTest + running app + real PostgreSQL | Concurrent Cart requests (see below) | [`backend/test/stress/CartStressSpec.scala`](backend/test/stress/CartStressSpec.scala) |
 | Robustness | ScalaTest + app with a broken database | Checkout while the database fails (see below) | [`backend/test/robustness/CartDatabaseDownSpec.scala`](backend/test/robustness/CartDatabaseDownSpec.scala) |
@@ -360,7 +375,7 @@ The application is started with a database that throws an `SQLException` on ever
 Backend (needs the database loaded and `backend/.env` filled in, see above), from `backend/`:
 
 ```bash
-sbt "testOnly controllers.HomeControllerSpec unit.controllers.CartControllerSpec unit.controllers.CartCheckoutSpec unit.models.CartModelSpec integration.CartCheckoutRealDatabaseSpec stress.CartStressSpec robustness.CartDatabaseDownSpec"
+sbt "testOnly unit.controllers.HomeControllerSpec unit.controllers.CartControllerSpec unit.controllers.CartCheckoutSpec unit.models.CartModelSpec integration.CartCheckoutRealDatabaseSpec stress.CartStressSpec robustness.CartDatabaseDownSpec"
 ```
 
 Frontend, from `frontend/`:

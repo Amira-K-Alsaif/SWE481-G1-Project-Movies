@@ -5,6 +5,7 @@ import javax.inject._
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import org.jooq.{Configuration, DSLContext}
+import org.jooq.impl.{DSL, SQLDataType}
 import org.w3c.dom.{Document, Element}
 import org.xml.sax.helpers.DefaultHandler
 import play.api.Logger
@@ -235,8 +236,21 @@ class DashboardController @Inject() (
         (parseXml(m), parseXml(a), parseXml(c)) match {
           case (Some(mains), Some(actors), Some(casts)) =>
             // One transaction: if anything fails in the middle, nothing from the files is kept
-            Try(dsl.transactionResult((_: Configuration) => importFiles(mains, actors, casts)))
-              .map(summary => Ok(summary))
+            Try(dsl.transactionResult { (config: Configuration) =>
+              /** Waits for any employee write in progress, so the star IDs computed during the import cannot collide.
+                */
+              DSL
+                .using(config)
+                .select(
+                  DSL.function(
+                    "pg_advisory_xact_lock",
+                    SQLDataType.OTHER,
+                    DSL.value(Long.box(EmployeeModel.WriteLockKey))
+                  )
+                )
+                .fetch()
+              importFiles(mains, actors, casts)
+            }).map(summary => Ok(summary))
               .getOrElse(InternalServerError(Json.obj("error" -> "The import failed, nothing was saved")))
           case _ => BadRequest(Json.obj("error" -> "Invalid XML file"))
         }

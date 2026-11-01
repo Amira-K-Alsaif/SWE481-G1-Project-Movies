@@ -1,4 +1,4 @@
-package controllers
+package unit.controllers
 
 import org.apache.pekko.stream.Materializer
 import org.scalatestplus.play.PlaySpec

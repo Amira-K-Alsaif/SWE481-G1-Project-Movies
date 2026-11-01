@@ -83,7 +83,8 @@
 
   <!-- Metadata Tab -->
   <div *ngIf="activeTab === 'metadata'">
-    <div *ngIf="!metadataLoaded">Loading metadata...</div>
+    <div *ngIf="!metadataLoaded && !metadataError">Loading metadata...</div>
+    <div *ngIf="metadataError">{{ metadataError }}</div>
     <div *ngFor="let table of metadata">
       <div>
         {{ table.table }}
@@ -225,27 +226,27 @@
           <table>
             <tbody>
               <tr>
-                <td>Movies inserted</td>
+                <td>Movies inserted&ngsp;</td>
                 <td>{{ importResult.moviesInserted }}</td>
               </tr>
               <tr>
-                <td>Movies skipped</td>
+                <td>Movies skipped&ngsp;</td>
                 <td>{{ importResult.moviesSkipped }}</td>
               </tr>
               <tr>
-                <td>Genres inserted</td>
+                <td>Genres inserted&ngsp;</td>
                 <td>{{ importResult.genresInserted }}</td>
               </tr>
               <tr>
-                <td>Stars inserted</td>
+                <td>Stars inserted&ngsp;</td>
                 <td>{{ importResult.starsInserted }}</td>
               </tr>
               <tr>
-                <td>Stars skipped</td>
+                <td>Stars skipped&ngsp;</td>
                 <td>{{ importResult.starsSkipped }}</td>
               </tr>
               <tr>
-                <td>Errors</td>
+                <td>Errors&ngsp;</td>
                 <td>{{ importResult.errorCount }}</td>
               </tr>
             </tbody>

@@ -51,17 +51,28 @@ test.describe("Browsing movies", () => {
     await page.goto("/movies");
     await expect(page.locator(MOVIE_LINKS)).toHaveCount(12);
     await page.locator("select").nth(0).selectOption("rating");
-    await page.locator("select").nth(1).selectOption("desc");
-    // the first <span> after each title holds the rating
-    const ratings = (
-      await page.locator("h5 + div > span:first-child").allInnerTexts()
-    )
-      .map((text) => parseFloat(text))
-      .filter((rating) => !Number.isNaN(rating));
-    expect(ratings.length, "movies with a rating on the page").toBeGreaterThan(
-      1,
+    // wait for the answer of the backend with the new order before reading the list
+    const sorted = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/v1/movie/search") &&
+        (response.request().postData() ?? "").includes('"sortBy":"rating"') &&
+        (response.request().postData() ?? "").includes('"sortOrder":"desc"'),
     );
-    expect(ratings).toEqual([...ratings].sort((a, b) => b - a));
+    await page.locator("select").nth(1).selectOption("desc");
+    await sorted;
+    await expect(async () => {
+      // the first <span> after each title holds the rating
+      const ratings = (
+        await page.locator("h5 + div > span:first-child").allInnerTexts()
+      )
+        .map((text) => parseFloat(text))
+        .filter((rating) => !Number.isNaN(rating));
+      expect(
+        ratings.length,
+        "movies with a rating on the page",
+      ).toBeGreaterThan(1);
+      expect(ratings).toEqual([...ratings].sort((a, b) => b - a));
+    }).toPass();
   });
 });
 
