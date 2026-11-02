@@ -136,15 +136,18 @@ class MovieModel @Inject() (dsl: DSLContext) {
     filters.foldLeft[Condition](DSL.noCondition())(_.and(_))
   }
 
-  /** Matches the titles that contain every word of a text. With `prefixLast`, the last word may be only the beginning
-    * of a word, as when someone is still typing. Nothing matches a text without words.
+  /** Matches the titles that contain every word of a text. With `prefixAll`, every word may be only the beginning of a
+    * word, as in the full text search. With `prefixLast`, only the last word may be, as when someone is still typing.
+    * Nothing matches a text without words.
     */
-  private def titleHasWords(text: String, prefixLast: Boolean): Condition = {
+  private def titleHasWords(text: String, prefixLast: Boolean, prefixAll: Boolean = false): Condition = {
     val words = text.toLowerCase.split("[^\\p{L}\\p{N}]+").filter(_.nonEmpty).toList
     if (words.isEmpty) DSL.falseCondition()
     else {
       val query = words.zipWithIndex
-        .map { case (word, index) => if (prefixLast && index == words.size - 1) s"$word:*" else word }
+        .map { case (word, index) =>
+          if (prefixAll || (prefixLast && index == words.size - 1)) s"$word:*" else word
+        }
         .mkString(" & ")
       DSL.condition("to_tsvector('simple', {0}) @@ to_tsquery('simple', {1})", MOVIES.TITLE, query)
     }
@@ -265,7 +268,7 @@ class MovieModel @Inject() (dsl: DSLContext) {
   def fullTextSearch(query: String, page: Int = 1, pageSize: Int = 12): List[MovieDetail] =
     withGenresAndStars(
       movieRows
-        .where(titleHasWords(query, prefixLast = false))
+        .where(titleHasWords(query, prefixLast = false, prefixAll = true))
         .orderBy(sortFields("title", "asc"): _*)
         .limit(math.max(pageSize, 1))
         .offset((math.max(page, 1) - 1) * math.max(pageSize, 1))
@@ -276,7 +279,7 @@ class MovieModel @Inject() (dsl: DSLContext) {
 
   /** Counts how many movies match a full-text search query. */
   def countFullTextSearch(query: String): Int =
-    countOf(dsl.selectCount().from(MOVIES).where(titleHasWords(query, prefixLast = false)))
+    countOf(dsl.selectCount().from(MOVIES).where(titleHasWords(query, prefixLast = false, prefixAll = true)))
 
   /** Returns up to 10 (id, title) pairs for movies matching a full-text search query, for autocomplete suggestions. The
     * last word of the query may be unfinished, so "casabl" suggests "Casablanca Driver".
