@@ -19,11 +19,16 @@ export class MovieService {
   /** The genres fetched from the backend. */
   genres: GenresResponse[] = [];
 
+  /** The URL parameters of the last movie list shown, used by "Back to Movies". */
+  lastListParams: Record<string, string | number> = {};
+
   /** Fetches all genres from the backend. */
   loadGenres(): void {
     this.http
       .get<GenresResponse[]>(`${this.baseUrl}/api/v1/movie/genres`)
-      .subscribe();
+      .subscribe((genres) => {
+        this.genres = genres;
+      });
   }
 
   /** Fetches the details of a star, including the movies they appear in. */

@@ -24,7 +24,10 @@ export class CartComponent implements OnInit {
 
   /** Logs the user out. */
   onLogout() {
-    this.authService.logout().subscribe();
+    this.authService.logout().subscribe({
+      next: () => this.router.navigate(["/"]),
+      error: () => this.router.navigate(["/"]),
+    });
   }
 
   /** Loads the cart when the component is initialized. */
@@ -34,17 +37,23 @@ export class CartComponent implements OnInit {
 
   /** Fetches the contents of the cart from the backend. */
   loadCart() {
-    this.cartService.getCart().subscribe();
+    this.cartService.getCart().subscribe({
+      next: (response) => (this.cartItems = response.cart),
+    });
   }
 
   /** Removes a movie from the cart. */
   removeItem(movieId: string) {
-    this.cartService.removeItem(movieId).subscribe();
+    this.cartService.removeItem(movieId).subscribe({
+      next: () => this.loadCart(),
+    });
   }
 
   /** Removes all items from the cart. */
   clearCart() {
-    this.cartService.clearCart().subscribe();
+    this.cartService.clearCart().subscribe({
+      next: () => this.loadCart(),
+    });
   }
 
   /** Goes to the checkout page. */

@@ -26,7 +26,15 @@ export class StarDetailComponent implements OnInit {
 
   /** Logs the user out. */
   onLogout() {
-    this.authService.logout().subscribe();
+    this.authService.logout().subscribe({
+      next: () => this.router.navigate(["/"]),
+      error: () => this.router.navigate(["/"]),
+    });
+  }
+
+  /** The search, sorting and page of the last movie list, for "Back to Movies". */
+  get listParams() {
+    return this.movieService.lastListParams;
   }
 
   /** Reads the star id from the route and loads the star details. */
@@ -37,6 +45,8 @@ export class StarDetailComponent implements OnInit {
 
   /** Fetches the details of the star from the backend. */
   private loadStarDetails(): void {
-    this.movieService.getStarDetails(this.starId).subscribe();
+    this.movieService.getStarDetails(this.starId).subscribe((star) => {
+      this.star = star;
+    });
   }
 }

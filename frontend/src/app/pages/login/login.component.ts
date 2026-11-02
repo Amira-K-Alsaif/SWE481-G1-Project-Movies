@@ -1,5 +1,6 @@
 import { Component } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { HttpErrorResponse } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { RouterModule, Router } from "@angular/router";
 import { AuthService } from "../../services/auth.service";
@@ -21,11 +22,20 @@ export class LoginComponent {
     private router: Router,
   ) {}
 
+  /** Sends the form, then goes to /home; shows the backend's error, or a friendly message when the server fails. */
   onLogin() {
     this.errorMessage = "";
+    if (!this.email.trim() || !this.password) {
+      this.errorMessage = "Please enter your email and password.";
+      return;
+    }
     this.authService.login(this.email, this.password).subscribe({
       next: () => this.router.navigate(["/home"]),
-      error: () => (this.errorMessage = "Invalid email or password"),
+      error: (error: HttpErrorResponse) =>
+        (this.errorMessage =
+          typeof error.error?.error === "string"
+            ? error.error.error
+            : "Something went wrong. Please try again later."),
     });
   }
 }

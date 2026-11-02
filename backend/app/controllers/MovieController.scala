@@ -4,8 +4,10 @@ import javax.inject._
 import play.api.mvc._
 import play.api.libs.json._
 import models.GenreModel
+import models.MovieDetail
 import models.MovieModel
 import models.StarModel
+import scala.util.control.NonFatal
 
 /** Controller for managing movies: search, details, genre, title, star info. */
 @Singleton
@@ -15,6 +17,36 @@ class MovieController @Inject() (
   movieModel: MovieModel,
   starModel: StarModel
 ) extends BaseController {
+
+  /** Runs an action's work and turns any failure (for example the database being down) into a clean 500 answer. */
+  private def safely(work: => Result): Result =
+    try work
+    catch {
+      case NonFatal(_) => InternalServerError(Json.obj("error" -> "Internal server error"))
+    }
+
+  /** A movie as the API returns it: its fields, rating, genres and stars. */
+  private def movieJson(movie: MovieDetail): JsObject = Json.obj(
+    "id"       -> movie.id,
+    "title"    -> movie.title,
+    "year"     -> movie.year,
+    "director" -> movie.director,
+    "rating"   -> movie.rating,
+    "genres"   -> JsArray(movie.genres.map(g => Json.obj("id" -> g.id, "text" -> g.text))),
+    "stars"    -> JsArray(movie.stars.map(s => Json.obj("starID" -> s.starID, "name" -> s.name)))
+  )
+
+  /** A page of movies with the total number of matches, as the list endpoints return them. */
+  private def moviesPage(movies: List[MovieDetail], totalCount: Int): Result =
+    Ok(Json.obj("movies" -> JsArray(movies.map(movieJson)), "totalCount" -> totalCount))
+
+  /** A number from the query string, or a default when it is missing or not a number. */
+  private def queryInt(name: String, default: Int)(implicit request: RequestHeader): Int =
+    request.getQueryString(name).flatMap(_.toIntOption).getOrElse(default)
+
+  /** A text from the query string, or a default when it is missing. */
+  private def queryText(name: String, default: String)(implicit request: RequestHeader): String =
+    request.getQueryString(name).getOrElse(default)
 
   /** Search for movies
     *
@@ -33,7 +65,31 @@ class MovieController @Inject() (
     *   "starID": "nm0000138", "name": "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
   def search() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.body.asJson.flatMap(json => (json \ "search").asOpt[JsObject]) match {
+      case None => BadRequest(Json.obj("error" -> "Search criteria are required"))
+      case Some(criteria) =>
+        def text(name: String, default: String): String = (criteria \ name).asOpt[String].getOrElse(default)
+
+        def number(name: String, default: Int): Int = (criteria \ name).asOpt[Int].getOrElse(default)
+
+        safely {
+          val title    = text("title", "")
+          val year     = (criteria \ "year").asOpt[Int]
+          val director = text("director", "")
+          val star     = text("star", "")
+          val movies = movieModel.search(
+            title,
+            year,
+            director,
+            star,
+            number("page", 1),
+            number("pageSize", 12),
+            text("sortBy", "title"),
+            text("sortOrder", "asc")
+          )
+          moviesPage(movies, movieModel.countSearch(title, year, director, star))
+        }
+    }
   }
 
   /** Get movie details
@@ -51,7 +107,12 @@ class MovieController @Inject() (
     *   DiCaprio" }, ... ] } 404 { "success": false, "error": "Movie not found" }
     */
   def movieDetail(movieID: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      movieModel.findById(movieID) match {
+        case Some(movie) => Ok(movieJson(movie))
+        case None        => NotFound(Json.obj("success" -> false, "error" -> "Movie not found"))
+      }
+    }
   }
 
   /** Get genres
@@ -65,7 +126,9 @@ class MovieController @Inject() (
     *   200 [ { "id": 5, "text": "Biography" }, ... ]
     */
   def getGenres() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      Ok(JsArray(genreModel.all().map(g => Json.obj("id" -> g.getId.intValue, "text" -> g.getName))))
+    }
   }
 
   /** Get movies by genre
@@ -83,7 +146,20 @@ class MovieController @Inject() (
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
   def moviesByGenre(genre: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    genre.toIntOption match {
+      case None => BadRequest(Json.obj("error" -> "Genre must be a number"))
+      case Some(genreId) =>
+        safely {
+          val movies = movieModel.findByGenreOptimized(
+            genreId,
+            queryInt("page", 1),
+            queryInt("pageSize", 12),
+            queryText("sortBy", "title"),
+            queryText("sortOrder", "asc")
+          )
+          moviesPage(movies, movieModel.countByGenre(genreId))
+        }
+    }
   }
 
   /** Get movies by title (alphabet)
@@ -102,7 +178,16 @@ class MovieController @Inject() (
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
   def moviesByTitle(title: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      val movies = movieModel.findByTitleOptimized(
+        title,
+        queryInt("page", 1),
+        queryInt("pageSize", 12),
+        queryText("sortBy", "title"),
+        queryText("sortOrder", "asc")
+      )
+      moviesPage(movies, movieModel.countByTitle(title))
+    }
   }
 
   /** Get star details
@@ -119,7 +204,20 @@ class MovieController @Inject() (
     *   "title": "Inception" }, ... ] } 404 { "error": "Star not found" }
     */
   def starDetail(starID: String) = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    safely {
+      starModel.findById(starID) match {
+        case Some(star) =>
+          Ok(
+            Json.obj(
+              "id"        -> star.id,
+              "name"      -> star.name,
+              "birthYear" -> star.birthYear.fold[JsValue](JsNull)(y => JsNumber(y)),
+              "movies"    -> JsArray(star.movies.map(m => Json.obj("id" -> m.id, "title" -> m.title)))
+            )
+          )
+        case None => NotFound(Json.obj("error" -> "Star not found"))
+      }
+    }
   }
 
   /** Full-text search on movie titles
@@ -136,7 +234,14 @@ class MovieController @Inject() (
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 3 } 400 { "error": "Query is required" }
     */
   def fullTextSearch() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.getQueryString("q").map(_.trim).filter(_.nonEmpty) match {
+      case None => BadRequest(Json.obj("error" -> "Query is required"))
+      case Some(query) =>
+        safely {
+          val movies = movieModel.fullTextSearch(query, queryInt("page", 1), queryInt("pageSize", 12))
+          moviesPage(movies, movieModel.countFullTextSearch(query))
+        }
+    }
   }
 
   /** Autocomplete movie title suggestions
@@ -152,6 +257,13 @@ class MovieController @Inject() (
     *   matches, when query is 3+ characters
     */
   def autocomplete() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    request.getQueryString("q").map(_.trim).filter(_.length >= 3) match {
+      case None => Ok(Json.arr())
+      case Some(query) =>
+        safely {
+          val suggestions = movieModel.autocomplete(query)
+          Ok(JsArray(suggestions.map { case (id, title) => Json.obj("id" -> id, "title" -> title) }))
+        }
+    }
   }
 }

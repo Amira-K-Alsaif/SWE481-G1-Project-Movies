@@ -17,6 +17,9 @@ export class ConfirmationComponent {
   ) {}
 
   onLogout() {
-    this.authService.logout().subscribe();
+    this.authService.logout().subscribe({
+      next: () => this.router.navigate(["/"]),
+      error: () => this.router.navigate(["/"]),
+    });
   }
 }

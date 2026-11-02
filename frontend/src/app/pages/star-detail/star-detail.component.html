@@ -6,29 +6,33 @@
   <button (click)="onLogout()">Logout</button>
 </div>
 
-<!-- Header -->
-<div>
-  <div class="container">
-    <a routerLink="/movies"> ← Back to Movies </a>
-    <h1>{{ star.name }}</h1>
-    <p>Born: {{ star.birthYear }}</p>
+<ng-container *ngIf="star">
+  <!-- Header -->
+  <div>
+    <div class="container">
+      <a [routerLink]="['/movies']" [queryParams]="listParams">
+        ← Back to Movies
+      </a>
+      <h1>{{ star.name }}</h1>
+      <p>Born: {{ star.birthYear }}</p>
+    </div>
   </div>
-</div>
 
-<!-- Filmography -->
-<div>
+  <!-- Filmography -->
   <div>
     <div>
-      <p>Filmography</p>
-    </div>
+      <div>
+        <p>Filmography</p>
+      </div>
 
-    <div
-      *ngFor="let movie of star.movies; let last = last"
-      [class.border-bottom]="!last"
-    >
-      <a [routerLink]="['/movies', movie.id]">
-        {{ movie.title }}
-      </a>
+      <div
+        *ngFor="let movie of star.movies; let last = last"
+        [class.border-bottom]="!last"
+      >
+        <a [routerLink]="['/movies', movie.id]">
+          {{ movie.title }}
+        </a>
+      </div>
     </div>
   </div>
-</div>
+</ng-container>
