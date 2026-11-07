@@ -1,1 +1,306 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Fabflix theme: black, violet and white, on top of Bootstrap 5.3 dark mode.
+ * Pages use Bootstrap classes plus the few classes defined here.
+ * See docs/STYLE_GUIDE.md.
+ */
+
+/* ---------- Tokens ---------- */
+[data-bs-theme="dark"] {
+  --ff-violet: #7c3aed;
+  --ff-violet-dark: #5b21b6;
+  --ff-lilac: #c4b5fd;
+  --ff-ink: #09060f;
+  --ff-surface: #120c1f;
+  --ff-line: #2b2145;
+  --ff-display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+
+  --bs-body-bg: var(--ff-ink);
+  --bs-body-bg-rgb: 9, 6, 15;
+  --bs-body-color: #f5f2fc;
+  --bs-body-color-rgb: 245, 242, 252;
+  --bs-body-font-family: "Figtree", system-ui, sans-serif;
+  --bs-secondary-color: #9a90b5;
+  --bs-secondary-color-rgb: 154, 144, 181;
+  --bs-secondary-bg: var(--ff-surface);
+  --bs-secondary-bg-rgb: 18, 12, 31;
+  --bs-tertiary-bg: var(--ff-surface);
+  --bs-tertiary-bg-rgb: 18, 12, 31;
+  --bs-border-color: var(--ff-line);
+  --bs-primary: var(--ff-violet);
+  --bs-primary-rgb: 124, 58, 237;
+  --bs-link-color: var(--ff-lilac);
+  --bs-link-color-rgb: 196, 181, 253;
+  --bs-link-hover-color: #fff;
+  --bs-link-hover-color-rgb: 255, 255, 255;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.brand {
+  font-family: var(--ff-display);
+  letter-spacing: -0.02em;
+}
+
+h1,
+h2 {
+  font-weight: 800;
+}
+
+/* ---------- Bootstrap components, recolored ---------- */
+.btn-primary {
+  --bs-btn-bg: var(--ff-violet);
+  --bs-btn-border-color: var(--ff-violet);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #6d28d9;
+  --bs-btn-hover-border-color: #6d28d9;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--ff-violet-dark);
+  --bs-btn-active-border-color: var(--ff-violet-dark);
+  --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: var(--ff-violet);
+  --bs-btn-disabled-border-color: var(--ff-violet);
+  --bs-btn-focus-shadow-rgb: 124, 58, 237;
+  font-weight: 600;
+}
+
+.card {
+  --bs-card-bg: var(--ff-surface);
+  --bs-card-border-color: var(--ff-line);
+  --bs-card-cap-bg: #1d1138;
+}
+
+.form-control,
+.form-select {
+  background-color: #0f0a1a;
+  border-color: var(--ff-line);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: #0f0a1a;
+  border-color: var(--ff-violet);
+  box-shadow: 0 0 0 0.25rem rgba(124, 58, 237, 0.25);
+}
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: rgba(124, 58, 237, 0.08);
+}
+
+/* ---------- Navbar ---------- */
+.brand {
+  font-weight: 800;
+  font-size: 1.875rem;
+}
+
+.brand span {
+  color: var(--ff-lilac);
+}
+
+.navbar .nav-link.active {
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--ff-violet);
+}
+
+/* ---------- Hero (home page) ---------- */
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding: 3.5rem 0 1.75rem;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -80px;
+  left: 50%;
+  width: 100vw;
+  height: 780px;
+  margin-left: -50vw;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 55% 65% at 72% 22%,
+    rgba(124, 58, 237, 0.5),
+    transparent 72%
+  );
+}
+
+.hero-title {
+  max-width: 11ch;
+  font-size: clamp(2.5rem, 8vw, 5.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Movie card ---------- */
+.movie-card {
+  --poster-h: 270;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  min-height: 15rem;
+  border-radius: 0.875rem;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background:
+    radial-gradient(
+      120% 60% at 20% 0%,
+      rgba(255, 255, 255, 0.24),
+      transparent 55%
+    ),
+    linear-gradient(
+      165deg,
+      hsl(var(--poster-h) 70% 42%),
+      hsl(calc(var(--poster-h) - 20) 65% 12%)
+    );
+  transition:
+    box-shadow 0.25s,
+    transform 0.25s;
+}
+
+.movie-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 24px 40px -16px rgba(124, 58, 237, 0.6);
+}
+
+.movie-card-title {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  line-height: 1.05;
+}
+
+.movie-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.movie-card-meta {
+  /* With the genres' own auto margin, the free space is shared above and below the info. */
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.movie-card-info {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.movie-card-label {
+  margin-right: 0.35rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Long lists of stars show two lines. */
+.movie-card-stars {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.movie-card a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.movie-card a:hover,
+.movie-card a:focus-visible {
+  text-decoration: underline;
+}
+
+/* An arrow at the end of a link row, so it is clear the row can be opened. */
+.filmography-link::after {
+  content: "\203A";
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--bs-link-color);
+}
+
+/* The number of movies in the cart, shown next to the Cart link. */
+.cart-badge {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--bs-primary);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: top;
+}
+
+/* Eight violet-to-magenta variants, picked from the title (see poster-hue.ts). */
+.poster-hue-0 {
+  --poster-h: 255;
+}
+.poster-hue-1 {
+  --poster-h: 265;
+}
+.poster-hue-2 {
+  --poster-h: 275;
+}
+.poster-hue-3 {
+  --poster-h: 285;
+}
+.poster-hue-4 {
+  --poster-h: 295;
+}
+.poster-hue-5 {
+  --poster-h: 305;
+}
+.poster-hue-6 {
+  --poster-h: 315;
+}
+.poster-hue-7 {
+  --poster-h: 325;
+}
+
+.rating-pill {
+  padding: 0.1875rem 0.625rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #2e1065;
+  font-weight: 800;
+  font-size: 0.8125rem;
+}
+
+.rating-pill::before {
+  content: "\2605  ";
+}
+
+.genre-pill {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #fff;
+  text-decoration: none;
+}
+
+.genre-pill:hover {
+  background: rgba(255, 255, 255, 0.28);
+}

@@ -6,19 +6,26 @@ import { MovieService } from "../../services/movie.service";
 import { MovieDetailResponse } from "../../models/models";
 import { AuthService } from "../../services/auth.service";
 import { CartService } from "../../services/cart.service";
+import { NavbarComponent } from "../../shared/navbar/navbar.component";
+import { CartBadgeService } from "../../shared/cart-badge.service";
 
 @Component({
   selector: "app-movie-detail",
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [CommonModule, RouterModule, FormsModule, NavbarComponent],
   templateUrl: "./movie-detail.component.html",
   styleUrl: "./movie-detail.component.css",
 })
 export class MovieDetailComponent implements OnInit {
   movieId = "";
   private movieService = inject(MovieService);
+  private cartBadge = inject(CartBadgeService);
 
   movie!: MovieDetailResponse;
+
+  /** The star page this movie was opened from, so the page can offer a way back to it. */
+  fromStar: { id: string; name: string } | null =
+    history.state?.fromStar ?? null;
 
   constructor(
     private authService: AuthService,
@@ -61,6 +68,8 @@ export class MovieDetailComponent implements OnInit {
 
   /** Adds the movie to the cart. */
   addToCart() {
-    this.cartService.addToCart(this.movie.id).subscribe();
+    this.cartService
+      .addToCart(this.movie.id)
+      .subscribe(() => this.cartBadge.refresh());
   }
 }

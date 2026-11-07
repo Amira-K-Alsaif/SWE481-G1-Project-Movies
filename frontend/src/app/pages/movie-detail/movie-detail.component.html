@@ -1,58 +1,60 @@
-<a routerLink="/home"> IMDB Store </a>
-<div class="d-flex gap-2">
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <a routerLink="/cart"> Cart </a>
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
-<ng-container *ngIf="movie">
-  <!-- Header -->
-  <div>
-    <div>
-      <a [routerLink]="['/movies']" [queryParams]="listParams">
-        ← Back to Movies
-      </a>
-      <h1>{{ movie.title }}</h1>
-      <div>
-        <span> {{ movie.rating }} / 10</span>
-        <span>{{ movie.year }}</span>
-      </div>
-    </div>
+<main class="container pb-5" *ngIf="movie">
+  <!-- Top bar: the way back to the star page (if opened from one) and a close button for the list -->
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <a
+      class="btn btn-outline-light btn-sm rounded-pill"
+      *ngIf="fromStar"
+      [routerLink]="['/stars', fromStar.id]"
+    >
+      ← {{ fromStar.name }}
+    </a>
+    <a
+      class="btn-close btn-close-white ms-auto"
+      [routerLink]="['/movies']"
+      [queryParams]="listParams"
+      aria-label="Back to Movies"
+      title="Close"
+    ></a>
+  </div>
+  <h1 class="mb-2">{{ movie.title }}</h1>
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <span class="rating-pill"> {{ movie.rating }} / 10</span>
+    <span class="text-secondary">{{ movie.year }}</span>
   </div>
 
   <!-- Content -->
-  <div>
-    <div>
+  <div class="card">
+    <div class="card-body">
       <!-- Director / Genres -->
-      <div>
-        <div>
-          <p>Director</p>
-          <p>{{ movie.director }}</p>
+      <div class="row g-4 mb-4">
+        <div class="col-12 col-md-6">
+          <p class="text-secondary mb-1">Director</p>
+          <p class="mb-0">{{ movie.director }}</p>
         </div>
-        <div>
-          <p>Genres</p>
-          <p>{{ genreNames }}</p>
+        <div class="col-12 col-md-6">
+          <p class="text-secondary mb-1">Genres</p>
+          <p class="mb-0">{{ genreNames }}</p>
         </div>
       </div>
 
       <!-- Stars -->
-      <div>
-        <p>Stars</p>
-        <div>
-          <a
-            *ngFor="let star of movie.stars"
-            [routerLink]="['/stars', star.starID]"
-          >
-            {{ star.name }}
-          </a>
-        </div>
+      <p class="text-secondary mb-2">Stars</p>
+      <div class="d-flex flex-wrap gap-2 mb-4">
+        <a
+          class="btn btn-outline-light btn-sm rounded-pill"
+          *ngFor="let star of movie.stars"
+          [routerLink]="['/stars', star.starID]"
+        >
+          {{ star.name }}
+        </a>
       </div>
 
       <!-- Add to Cart -->
-      <div>
-        <button (click)="addToCart()">Add to Cart</button>
-      </div>
+      <button class="btn btn-primary px-4" (click)="addToCart()">
+        Add to Cart
+      </button>
     </div>
   </div>
-</ng-container>
+</main>

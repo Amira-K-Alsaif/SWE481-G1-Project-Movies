@@ -1,38 +1,50 @@
-<a routerLink="/home"> IMDB Store </a>
-<div>
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <a routerLink="/cart"> Cart </a>
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
-<ng-container *ngIf="star">
-  <!-- Header -->
-  <div>
-    <div class="container">
-      <a [routerLink]="['/movies']" [queryParams]="listParams">
-        ← Back to Movies
-      </a>
-      <h1>{{ star.name }}</h1>
-      <p>Born: {{ star.birthYear }}</p>
-    </div>
+<main class="container pb-5" *ngIf="star">
+  <!-- Close button: back to the movie list -->
+  <div class="d-flex mb-3">
+    <a
+      class="btn-close btn-close-white ms-auto"
+      [routerLink]="['/movies']"
+      [queryParams]="listParams"
+      aria-label="Back to Movies"
+      title="Close"
+    ></a>
   </div>
+  <h1>{{ star.name }}</h1>
+  <p class="text-secondary" *ngIf="star.birthYear">
+    Born: {{ star.birthYear }}
+  </p>
 
   <!-- Filmography -->
-  <div>
-    <div>
-      <div>
-        <p>Filmography</p>
-      </div>
+  <div class="card">
+    <div
+      class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"
+    >
+      <p class="mb-0 fw-semibold">
+        Filmography
+        <span class="badge rounded-pill text-bg-primary ms-1">{{
+          star.movies.length
+        }}</span>
+      </p>
+      <span class="text-secondary small">Select a movie to open its page</span>
+    </div>
 
-      <div
-        *ngFor="let movie of star.movies; let last = last"
-        [class.border-bottom]="!last"
+    <div class="list-group list-group-flush">
+      <a
+        class="list-group-item list-group-item-action bg-transparent d-flex justify-content-between align-items-center filmography-link"
+        *ngFor="let movie of star.movies"
+        [routerLink]="['/movies', movie.id]"
+        [state]="{ fromStar: { id: star.id, name: star.name } }"
       >
-        <a [routerLink]="['/movies', movie.id]">
-          {{ movie.title }}
-        </a>
-      </div>
+        {{ movie.title }}
+      </a>
+      <p
+        class="list-group-item bg-transparent text-secondary mb-0"
+        *ngIf="!star.movies.length"
+      >
+        No movies found for this star.
+      </p>
     </div>
   </div>
-</ng-container>
+</main>

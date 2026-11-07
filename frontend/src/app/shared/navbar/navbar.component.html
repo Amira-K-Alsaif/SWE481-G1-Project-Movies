@@ -1,0 +1,47 @@
+<nav
+  class="navbar navbar-expand bg-body-tertiary border-bottom sticky-top mb-4"
+>
+  <div class="container-fluid px-4 px-lg-5 flex-wrap">
+    <a class="navbar-brand brand" routerLink="/home">
+      Fab<span>flix</span>
+      @if (subtitle()) {
+        <span class="fs-6 fw-normal text-secondary ms-2">{{ subtitle() }}</span>
+      }
+    </a>
+    <div class="navbar-nav flex-wrap align-items-center gap-3">
+      @if (links()) {
+        <a
+          class="nav-link"
+          routerLink="/home"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Home</a
+        >
+        <a
+          class="nav-link"
+          routerLink="/movies"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Movies</a
+        >
+        <a
+          class="nav-link"
+          routerLink="/cart"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Cart
+          @if (cartBadge.count() > 0) {
+            <span class="cart-badge">{{ cartBadge.count() }}</span>
+          }
+        </a>
+      }
+      <button
+        type="button"
+        class="btn btn-outline-light btn-sm"
+        (click)="logout.emit()"
+      >
+        Logout
+      </button>
+    </div>
+  </div>
+</nav>
