@@ -4,11 +4,12 @@ import { RouterModule, ActivatedRoute, Router } from "@angular/router";
 import { MovieService } from "../../services/movie.service";
 import { StarDetailResponse } from "../../models/models";
 import { AuthService } from "../../services/auth.service";
+import { NavbarComponent } from "../../shared/navbar/navbar.component";
 
 @Component({
   selector: "app-star-detail",
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, NavbarComponent],
   templateUrl: "./star-detail.component.html",
   styleUrl: "./star-detail.component.css",
 })

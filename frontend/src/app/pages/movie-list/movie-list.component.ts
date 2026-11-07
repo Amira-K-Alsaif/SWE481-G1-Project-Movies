@@ -6,19 +6,24 @@ import { Observable, skip } from "rxjs";
 import { Router } from "@angular/router";
 import { MovieService } from "../../services/movie.service";
 import { MovieDetailResponse, PAGE_SIZE } from "../../models/models";
-import { NgIconComponent } from "@ng-icons/core";
 import { AuthService } from "../../services/auth.service";
 import { CartService } from "../../services/cart.service";
+import { NavbarComponent } from "../../shared/navbar/navbar.component";
+import { posterHueClass } from "../../shared/poster-hue";
+import { CartBadgeService } from "../../shared/cart-badge.service";
 
 @Component({
   selector: "app-movie-list",
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, NgIconComponent],
+  imports: [CommonModule, RouterModule, FormsModule, NavbarComponent],
   templateUrl: "./movie-list.component.html",
   styleUrl: "./movie-list.component.css",
 })
 export class MovieListComponent implements OnInit {
   movies: MovieDetailResponse[] = [];
+
+  /** Picks the colour of a movie card from its title. */
+  posterHueClass = posterHueClass;
 
   /** The number of the page being shown, starting at 1. */
   currentPage = 1;
@@ -45,6 +50,7 @@ export class MovieListComponent implements OnInit {
 
   private movieService = inject(MovieService);
   private injector = inject(Injector);
+  private cartBadge = inject(CartBadgeService);
   private location = inject(Location);
 
   constructor(
@@ -77,7 +83,10 @@ export class MovieListComponent implements OnInit {
   /** Adds a movie to the shopping cart. */
   addToCart(movieId: string) {
     // Looked up on click, so the list only creates the cart service when it is used
-    this.injector.get(CartService).addToCart(movieId).subscribe();
+    this.injector
+      .get(CartService)
+      .addToCart(movieId)
+      .subscribe(() => this.cartBadge.refresh());
   }
 
   /** Handles a change of the sort field or order: shows the first page with the new sorting. */

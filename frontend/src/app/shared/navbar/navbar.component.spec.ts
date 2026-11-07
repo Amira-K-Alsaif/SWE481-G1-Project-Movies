@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { NavbarComponent } from "./navbar.component";
+import { CartBadgeService } from "../cart-badge.service";
 
 describe("NavbarComponent", () => {
   let fixture: ComponentFixture<NavbarComponent>;
@@ -29,6 +30,17 @@ describe("NavbarComponent", () => {
     fixture.componentRef.setInput("links", false);
     fixture.detectChanges();
     expect(linkTexts()).toEqual([]);
+  });
+
+  it("shows the number of movies in the cart", () => {
+    TestBed.inject(CartBadgeService).count.set(3);
+    fixture.detectChanges();
+    const badge = fixture.nativeElement.querySelector(".cart-badge");
+    expect(badge?.textContent?.trim()).toBe("3");
+  });
+
+  it("hides the number when the cart is empty", () => {
+    expect(fixture.nativeElement.querySelector(".cart-badge")).toBeNull();
   });
 
   it("shows the subtitle", () => {

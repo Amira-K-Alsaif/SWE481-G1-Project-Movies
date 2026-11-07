@@ -1,38 +1,55 @@
-<a routerLink="/home"
-  ><ng-icon name="heroFilm" size="20"></ng-icon> IMDB Store</a
->
-<div>
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <a routerLink="/cart"
-    ><ng-icon name="heroShoppingCart" size="14"></ng-icon> Cart</a
-  >
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
-<!-- Page Header -->
-<div>
-  <div>
-    <div>
-      <h1>Browse Movies</h1>
-      <span *ngIf="filters.genreText">{{ filters.genreText }}</span>
-      <span *ngIf="filters.letter">« {{ filters.letter }}</span>
-      <span *ngIf="filters.fulltext"> "{{ filters.fulltext }}" </span>
+<main class="container pb-5">
+  <!-- Page Header -->
+  <div class="row g-3 align-items-end justify-content-between mb-4">
+    <div class="col-12 col-lg-auto">
+      <h1 class="mb-2">Browse Movies</h1>
+      <div class="d-flex flex-wrap gap-2">
+        <span
+          class="badge rounded-pill text-bg-secondary"
+          *ngIf="filters.genreText"
+          >{{ filters.genreText }}</span
+        >
+        <span
+          class="badge rounded-pill text-bg-secondary"
+          *ngIf="filters.letter"
+          >« {{ filters.letter }}</span
+        >
+        <span
+          class="badge rounded-pill text-bg-secondary"
+          *ngIf="filters.fulltext"
+        >
+          "{{ filters.fulltext }}"
+        </span>
+      </div>
     </div>
 
-    <div>
-      <span>Sort:</span>
-      <select [(ngModel)]="filters.sortBy" (change)="onSortChange()">
+    <div class="col-12 col-lg-auto d-flex flex-wrap align-items-center gap-2">
+      <span class="text-secondary">Sort:</span>
+      <select
+        class="form-select form-select-sm w-auto"
+        [(ngModel)]="filters.sortBy"
+        (change)="onSortChange()"
+      >
         <option value="title">Title</option>
         <option value="rating">Rating</option>
       </select>
-      <select [(ngModel)]="filters.sortOrder" (change)="onSortChange()">
+      <select
+        class="form-select form-select-sm w-auto"
+        [(ngModel)]="filters.sortOrder"
+        (change)="onSortChange()"
+      >
         <option value="asc">Ascending</option>
         <option value="desc">Descending</option>
       </select>
 
-      <span>Show:</span>
-      <select [(ngModel)]="moviesPerPage" (change)="onPageSizeChange()">
+      <span class="text-secondary">Show:</span>
+      <select
+        class="form-select form-select-sm w-auto"
+        [(ngModel)]="moviesPerPage"
+        (change)="onPageSizeChange()"
+      >
         <option [value]="10">10</option>
         <option [value]="25">25</option>
         <option [value]="50">50</option>
@@ -40,33 +57,45 @@
       </select>
     </div>
   </div>
-</div>
 
-<div>
   <!-- Movie Grid -->
-  <div>
-    <div *ngFor="let movie of movies">
-      <div>
-        <div>
-          <h5>
+  <div
+    class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 row-cols-xxl-6 g-3"
+  >
+    <div class="col" *ngFor="let movie of movies">
+      <div class="d-flex flex-column gap-2 h-100">
+        <div
+          class="movie-card flex-grow-1"
+          [ngClass]="posterHueClass(movie.title)"
+        >
+          <h5 class="movie-card-title">
             <a [routerLink]="['/movies', movie.id]">
               {{ movie.title }}
             </a>
           </h5>
 
-          <div>
-            <span> {{ movie.rating }}</span>
+          <div class="movie-card-meta">
+            <span class="rating-pill"> {{ movie.rating }}</span>
             <span>{{ movie.year }}</span>
           </div>
 
-          <p>
-            <span>Director:</span>
+          <p class="movie-card-info">
+            <span class="movie-card-label">Director:</span>
             <span>{{ movie.director }}</span>
           </p>
 
-          <div>
+          <p class="movie-card-info movie-card-stars">
+            <span class="movie-card-label">Stars:</span>
+            <ng-container *ngFor="let star of movie.stars; let last = last">
+              <a [routerLink]="['/stars', star.starID]">{{ star.name }}</a
+              ><span *ngIf="!last">, </span>
+            </ng-container>
+          </p>
+
+          <div class="d-flex flex-wrap gap-1 mt-auto">
             <ng-container *ngFor="let genre of movie.genres">
               <a
+                class="genre-pill"
                 [routerLink]="['/movies']"
                 [queryParams]="{ genre: genre.id, genreText: genre.text }"
               >
@@ -74,34 +103,38 @@
               </a>
             </ng-container>
           </div>
-
-          <p>
-            <span>Stars:</span>
-            <ng-container *ngFor="let star of movie.stars; let last = last">
-              <a [routerLink]="['/stars', star.starID]">{{ star.name }}</a
-              ><span *ngIf="!last">, </span>
-            </ng-container>
-          </p>
-
-          <button type="button" (click)="addToCart(movie.id)">
-            Add to Cart
-          </button>
         </div>
+
+        <button
+          type="button"
+          class="btn btn-primary w-100"
+          (click)="addToCart(movie.id)"
+        >
+          Add to Cart
+        </button>
       </div>
     </div>
   </div>
 
   <!-- Pagination -->
-  <div>
-    <button (click)="previousPage()" [disabled]="currentPage === 1">
+  <div class="d-flex justify-content-center align-items-center gap-3 mt-4">
+    <button
+      class="btn btn-outline-light btn-sm"
+      (click)="previousPage()"
+      [disabled]="currentPage === 1"
+    >
       ← Previous
     </button>
     <span
       >Page <strong>{{ currentPage }}</strong> of
       <strong>{{ totalPages }}</strong></span
     >
-    <button (click)="nextPage()" [disabled]="currentPage === totalPages">
+    <button
+      class="btn btn-outline-light btn-sm"
+      (click)="nextPage()"
+      [disabled]="currentPage === totalPages"
+    >
       Next →
     </button>
   </div>
-</div>
+</main>

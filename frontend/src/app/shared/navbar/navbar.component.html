@@ -1,7 +1,7 @@
 <nav
   class="navbar navbar-expand bg-body-tertiary border-bottom sticky-top mb-4"
 >
-  <div class="container flex-wrap">
+  <div class="container-fluid px-4 px-lg-5 flex-wrap">
     <a class="navbar-brand brand" routerLink="/home">
       Fab<span>flix</span>
       @if (subtitle()) {
@@ -29,8 +29,11 @@
           routerLink="/cart"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
-          >Cart</a
-        >
+          >Cart
+          @if (cartBadge.count() > 0) {
+            <span class="cart-badge">{{ cartBadge.count() }}</span>
+          }
+        </a>
       }
       <button
         type="button"
