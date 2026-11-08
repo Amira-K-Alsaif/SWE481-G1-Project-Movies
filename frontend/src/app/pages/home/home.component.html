@@ -1,133 +1,167 @@
-<a routerLink="/home"> IMDB Store </a>
-<div>
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <a routerLink="/cart"> Cart </a>
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
 <!-- Full Text Search with Autocomplete -->
-<div>
-  <div>
-    <h1>Discover Great Movies</h1>
-    <p>Search by title with instant suggestions</p>
+<section class="hero">
+  <div class="container">
+    <h1 class="hero-title mb-3">Discover Great Movies</h1>
+    <p class="lead text-secondary mb-4">
+      Search by title with instant suggestions
+    </p>
 
-    <div>
-      <div>
-        <input
-          #searchInput
-          type="text"
-          [(ngModel)]="fulltextQuery"
-          (input)="onFulltextInput()"
-          (keydown)="onKeyDown($event)"
-          (keyup.enter)="onFulltextSearch()"
-          placeholder="Search movies..."
-          autocomplete="off"
-        />
-        <button (click)="onFulltextSearch()">Search</button>
-      </div>
+    <div class="row">
+      <div class="col-12 col-lg-8 col-xl-7 position-relative">
+        <div class="input-group input-group-lg">
+          <input
+            #searchInput
+            class="form-control"
+            type="text"
+            [(ngModel)]="fulltextQuery"
+            (input)="onFulltextInput()"
+            (keydown)="onKeyDown($event)"
+            (keyup.enter)="onFulltextSearch()"
+            placeholder="Search movies..."
+            autocomplete="off"
+          />
+          <button class="btn btn-primary px-4" (click)="onFulltextSearch()">
+            Search
+          </button>
+        </div>
 
-      <!-- Autocomplete dropdown -->
-      <div *ngIf="suggestions.length > 0">
+        <!-- Autocomplete dropdown -->
         <div
-          *ngFor="let s of suggestions; let i = index"
-          tabindex="0"
-          (click)="onSuggestionClick(s)"
-          (keydown.enter)="onSuggestionClick(s)"
-          [class.bg-secondary]="i === selectedIndex"
-          (mouseenter)="selectedIndex = i"
+          class="list-group position-absolute start-0 end-0 mt-1 mx-2 z-3 shadow"
+          *ngIf="suggestions.length > 0"
         >
-          {{ s.title }}
+          <div
+            class="list-group-item list-group-item-action"
+            *ngFor="let s of suggestions; let i = index"
+            tabindex="0"
+            (click)="onSuggestionClick(s)"
+            (keydown.enter)="onSuggestionClick(s)"
+            [class.text-bg-primary]="i === selectedIndex"
+            (mouseenter)="selectedIndex = i"
+          >
+            {{ s.title }}
+          </div>
         </div>
       </div>
     </div>
   </div>
-</div>
-<div>
-  <p>Advanced search, browse by genre or letter, and add to your cart</p>
+</section>
 
-  <div>
-    <form (ngSubmit)="onSearch()">
-      <div>
-        <div>
-          <label for="title">Title</label>
-          <input
-            id="title"
-            type="text"
-            name="title"
-            [(ngModel)]="searchForm.title"
-            placeholder="e.g. The Godfather"
-          />
+<main class="container pb-5">
+  <p class="text-secondary mb-3">
+    Advanced search, browse by genre or letter, and add to your cart
+  </p>
+
+  <div class="card mb-4">
+    <div class="card-body p-4">
+      <form (ngSubmit)="onSearch()">
+        <div class="row g-3">
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label" for="title">Title</label>
+            <input
+              class="form-control"
+              id="title"
+              type="text"
+              name="title"
+              [(ngModel)]="searchForm.title"
+              placeholder="e.g. The Godfather"
+            />
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label" for="year">Year</label>
+            <input
+              class="form-control"
+              id="year"
+              type="number"
+              name="year"
+              [(ngModel)]="searchForm.year"
+              placeholder="e.g. 1994"
+              min="1800"
+              max="2100"
+            />
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label" for="director">Director</label>
+            <input
+              class="form-control"
+              id="director"
+              type="text"
+              name="director"
+              [(ngModel)]="searchForm.director"
+              placeholder="e.g. Nolan"
+            />
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label" for="star">Star</label>
+            <input
+              class="form-control"
+              id="star"
+              type="text"
+              name="star"
+              [(ngModel)]="searchForm.star"
+              placeholder="e.g. De Niro"
+            />
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">Search</button>
+            <button
+              class="btn btn-outline-light"
+              type="button"
+              (click)="clearSearch()"
+            >
+              Clear
+            </button>
+          </div>
         </div>
-        <div>
-          <label for="year">Year</label>
-          <input
-            id="year"
-            type="number"
-            name="year"
-            [(ngModel)]="searchForm.year"
-            placeholder="e.g. 1994"
-            min="1800"
-            max="2100"
-          />
-        </div>
-        <div>
-          <label for="director">Director</label>
-          <input
-            id="director"
-            type="text"
-            name="director"
-            [(ngModel)]="searchForm.director"
-            placeholder="e.g. Nolan"
-          />
-        </div>
-        <div>
-          <label for="star">Star</label>
-          <input
-            id="star"
-            type="text"
-            name="star"
-            [(ngModel)]="searchForm.star"
-            placeholder="e.g. De Niro"
-          />
-        </div>
-        <div>
-          <button type="submit">Search</button>
-          <button type="button" (click)="clearSearch()">Clear</button>
+      </form>
+      <p class="text-secondary small mt-3 mb-0">
+        All fields are optional — search by any combination.
+      </p>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Browse by Genre -->
+    <section class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-body p-4">
+          <h2 class="h4 mb-3">Browse by Genre</h2>
+          <p class="text-secondary mb-0" *ngIf="genres.length === 0">
+            Loading genres...
+          </p>
+          <div class="d-flex flex-wrap gap-2" *ngIf="genres.length > 0">
+            <button
+              class="btn btn-outline-light btn-sm rounded-pill"
+              *ngFor="let genre of genres"
+              type="button"
+              (click)="browseByGenre(genre)"
+            >
+              {{ genre.text }}
+            </button>
+          </div>
         </div>
       </div>
-    </form>
-    <p>All fields are optional — search by any combination.</p>
+    </section>
+
+    <!-- Browse by Letter -->
+    <section class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-body p-4">
+          <h2 class="h4 mb-3">Browse by Title</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <a
+              class="btn btn-outline-light btn-sm"
+              *ngFor="let letter of browseLetters"
+              [routerLink]="['/movies']"
+              [queryParams]="{ letter: letter }"
+            >
+              {{ letter }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
-</div>
-
-<div>
-  <!-- Browse by Genre -->
-  <section>
-    <h2>Browse by Genre</h2>
-    <p *ngIf="genres.length === 0">Loading genres...</p>
-    <div *ngIf="genres.length > 0">
-      <button
-        *ngFor="let genre of genres"
-        type="button"
-        (click)="browseByGenre(genre)"
-      >
-        {{ genre.text }}
-      </button>
-    </div>
-  </section>
-
-  <!-- Browse by Letter -->
-  <section>
-    <h2>Browse by Title</h2>
-    <div>
-      <a
-        *ngFor="let letter of browseLetters"
-        [routerLink]="['/movies']"
-        [queryParams]="{ letter: letter }"
-      >
-        {{ letter }}
-      </a>
-    </div>
-  </section>
-</div>
+</main>

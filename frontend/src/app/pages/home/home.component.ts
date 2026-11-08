@@ -5,11 +5,12 @@ import { BROWSE_LETTERS, GenresResponse } from "../../models/models";
 import { MovieService } from "../../services/movie.service";
 import { FormsModule } from "@angular/forms";
 import { AuthService } from "../../services/auth.service";
+import { NavbarComponent } from "../../shared/navbar/navbar.component";
 
 @Component({
   selector: "app-home",
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [CommonModule, RouterModule, FormsModule, NavbarComponent],
   templateUrl: "./home.component.html",
   styleUrl: "./home.component.css",
 })
