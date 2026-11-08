@@ -1,14 +1,17 @@
-<a routerLink="/home"> IMDB Store </a>
-<div>
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
-<div>
-  <div>
-    <h2>Order Confirmed!</h2>
-    <p>Your purchase was successful. Thank you for shopping with IMDB Store.</p>
-    <a routerLink="/movies">Continue Browsing</a>
+<main class="container pb-5">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-10 col-lg-8">
+      <div class="card">
+        <div class="card-body text-center py-5">
+          <h2 class="mb-3">Order Confirmed!</h2>
+          <p class="text-secondary mb-4">
+            Your purchase was successful. Thank you for shopping with Fabflix.
+          </p>
+          <a class="btn btn-primary" routerLink="/movies">Continue Browsing</a>
+        </div>
+      </div>
+    </div>
   </div>
-</div>
+</main>
