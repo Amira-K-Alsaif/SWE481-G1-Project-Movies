@@ -650,3 +650,18 @@ Errors are answered as `{ "error": "<text>" }` (the customer login also has `"su
 ### Local database note
 
 A database loaded before the `setval` lines were added at the end of `DB/data-loading.sql` has its id sequences behind the data, and every new genre fails with a duplicate id (the import and add movie then answer `500`). Run those three `SELECT setval(...)` lines once to fix it.
+## Phase 5: Cart
+
+The pages `cart`, `checkout` and `confirmation` use only Bootstrap classes and the shared top bar `<app-navbar>`. Their CSS files are empty, they have no `style=""` attribute, and the colors come from the Fabflix theme (see `docs/STYLE_GUIDE.md`). The texts, ids, placeholders and the order of the fields did not change, so the unit tests and the Playwright tests of the Cart still pass without changes.
+
+### Pages
+
+| Page | Layout |
+| ---- | ------ |
+| `cart` | The movies are in a `table-responsive` table, so a narrow screen scrolls the table and not the page. Remove and Clear Cart are `btn-outline-danger`, Checkout is the main button `btn-primary`. An empty cart shows a card with a link to the movies. |
+| `checkout` | The form is in a card. The first and the last name are side by side from the `sm` width and one under the other on a phone. The error of a refused payment is an `alert alert-danger`. |
+| `confirmation` | A centered card with the message and a link back to the movies. |
+
+### The number on the Cart link
+
+The top bar asks the backend for the cart to show how many movies it holds. The cart page already loads the cart itself, so it gives its top bar its own `CartPageBadgeService`, which does not ask a second time, and the page sets the number from the cart it loaded. The Phase 3 test of the cart page expects exactly one `GET /api/v1/cart`, so this keeps that test unchanged.

@@ -1,50 +1,51 @@
-<a routerLink="/home"> IMDB Store </a>
-<div class="d-flex gap-2">
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <a routerLink="/cart"> Cart </a>
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
-<!-- Header -->
-<div>
-  <div>
-    <h1>Shopping Cart</h1>
-  </div>
-</div>
+<main class="container pb-5">
+  <!-- Header -->
+  <h1 class="mb-4">Shopping Cart</h1>
 
-<div>
   <!-- Empty State -->
-  <div *ngIf="cartItems.length === 0">
-    <div>
-      <h4>Your cart is empty</h4>
-      <a routerLink="/movies">Browse Movies</a>
+  <div class="card" *ngIf="cartItems.length === 0">
+    <div class="card-body text-center py-5">
+      <h4 class="mb-3">Your cart is empty</h4>
+      <a class="btn btn-primary" routerLink="/movies">Browse Movies</a>
     </div>
   </div>
 
   <!-- Cart Items -->
   <div *ngIf="cartItems.length > 0">
-    <table>
-      <thead>
-        <tr>
-          <th>Movie</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let item of cartItems">
-          <td>{{ item.title }}</td>
-          <td>
-            <button (click)="removeItem(item.movieId)">Remove</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Movie</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of cartItems">
+            <td>{{ item.title }}</td>
+            <td class="text-end">
+              <button
+                class="btn btn-outline-danger btn-sm"
+                (click)="removeItem(item.movieId)"
+              >
+                Remove
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-    <div>
-      <button (click)="clearCart()">Clear Cart</button>
-      <a routerLink="/movies"> Back to Movies </a>
-      <button (click)="proceedToCheckout()">Checkout</button>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button class="btn btn-outline-danger" (click)="clearCart()">
+        Clear Cart
+      </button>
+      <a class="btn btn-outline-light" routerLink="/movies"> Back to Movies </a>
+      <button class="btn btn-primary ms-sm-auto" (click)="proceedToCheckout()">
+        Checkout
+      </button>
     </div>
   </div>
-</div>
+</main>

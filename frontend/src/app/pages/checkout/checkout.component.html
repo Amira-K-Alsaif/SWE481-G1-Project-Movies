@@ -1,77 +1,82 @@
-<a routerLink="/home"> IMDB Store </a>
-<div>
-  <a routerLink="/home">Home</a>
-  <a routerLink="/movies">Movies</a>
-  <a routerLink="/cart"> Cart </a>
-  <button (click)="onLogout()">Logout</button>
-</div>
+<app-navbar (logout)="onLogout()" />
 
-<!-- Header -->
-<div>
-  <div class="container">
-    <h1>Payment Information</h1>
-  </div>
-</div>
+<main class="container pb-5">
+  <!-- Header -->
+  <h1 class="mb-4">Payment Information</h1>
 
-<div>
-  <div>
-    <div>
-      <form (ngSubmit)="onSubmit()">
-        <div>
-          <label for="firstName"> First Name </label>
-          <input
-            id="firstName"
-            type="text"
-            [(ngModel)]="payment.firstName"
-            name="firstName"
-            required
-            placeholder="John"
-          />
-        </div>
+  <div class="row">
+    <div class="col-12 col-md-10 col-lg-6">
+      <div class="card">
+        <div class="card-body">
+          <form (ngSubmit)="onSubmit()">
+            <div class="row g-3">
+              <div class="col-12 col-sm-6">
+                <label class="form-label" for="firstName"> First Name </label>
+                <input
+                  class="form-control"
+                  id="firstName"
+                  type="text"
+                  [(ngModel)]="payment.firstName"
+                  name="firstName"
+                  required
+                  placeholder="John"
+                />
+              </div>
 
-        <div>
-          <label for="lastName"> Last Name </label>
-          <input
-            id="lastName"
-            type="text"
-            [(ngModel)]="payment.lastName"
-            name="lastName"
-            required
-            placeholder="Doe"
-          />
-        </div>
+              <div class="col-12 col-sm-6">
+                <label class="form-label" for="lastName"> Last Name </label>
+                <input
+                  class="form-control"
+                  id="lastName"
+                  type="text"
+                  [(ngModel)]="payment.lastName"
+                  name="lastName"
+                  required
+                  placeholder="Doe"
+                />
+              </div>
 
-        <div>
-          <label for="cardNumber"> Card Number </label>
-          <input
-            id="cardNumber"
-            type="text"
-            [(ngModel)]="payment.cardNumber"
-            name="cardNumber"
-            required
-            placeholder="1234567890"
-          />
-        </div>
+              <div class="col-12">
+                <label class="form-label" for="cardNumber"> Card Number </label>
+                <input
+                  class="form-control"
+                  id="cardNumber"
+                  type="text"
+                  [(ngModel)]="payment.cardNumber"
+                  name="cardNumber"
+                  required
+                  placeholder="1234567890"
+                />
+              </div>
 
-        <div>
-          <label for="expiration"> Expiration Date </label>
-          <input
-            id="expiration"
-            type="date"
-            [(ngModel)]="payment.expiration"
-            name="expiration"
-            required
-          />
-        </div>
-        <div *ngIf="errorMessage">
-          {{ errorMessage }}
-        </div>
+              <div class="col-12">
+                <label class="form-label" for="expiration">
+                  Expiration Date
+                </label>
+                <input
+                  class="form-control"
+                  id="expiration"
+                  type="date"
+                  [(ngModel)]="payment.expiration"
+                  name="expiration"
+                  required
+                />
+              </div>
+            </div>
 
-        <div>
-          <button type="submit">Confirm Payment</button>
-          <a routerLink="/cart">Back</a>
+            <div class="alert alert-danger mt-3 mb-0" *ngIf="errorMessage">
+              {{ errorMessage }}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3">
+              <button class="btn btn-primary" type="submit">
+                Confirm Payment
+              </button>
+              <a class="btn btn-outline-light" routerLink="/cart">Back</a>
+            </div>
+          </form>
         </div>
-      </form>
+      </div>
     </div>
   </div>
-</div>
+</main>
