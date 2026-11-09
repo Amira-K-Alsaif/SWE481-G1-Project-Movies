@@ -1,43 +1,54 @@
-<div>
-  <p>Sign in to your account</p>
-</div>
+<main class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+      <div class="text-center mb-4">
+        <p class="brand mb-1">Fab<span>flix</span></p>
+        <p class="text-secondary mb-0">Sign in to your account</p>
+      </div>
 
-<!-- Form -->
-<div>
-  <form (ngSubmit)="onLogin()">
-    <div>
-      <label for="email">Email</label>
-      <input
-        id="email"
-        type="email"
-        name="email"
-        [(ngModel)]="email"
-        required
-        placeholder="you@example.com"
-      />
+      <!-- Form -->
+      <div class="card">
+        <div class="card-body p-4">
+          <form (ngSubmit)="onLogin()">
+            <div class="mb-3">
+              <label class="form-label" for="email">Email</label>
+              <input
+                class="form-control"
+                id="email"
+                type="email"
+                name="email"
+                [(ngModel)]="email"
+                required
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="password">Password</label>
+              <input
+                class="form-control"
+                id="password"
+                type="password"
+                name="password"
+                [(ngModel)]="password"
+                required
+                placeholder="••••••••"
+              />
+            </div>
+
+            <div class="alert alert-danger py-2" *ngIf="errorMessage">
+              {{ errorMessage }}
+            </div>
+
+            <button class="btn btn-primary w-100" type="submit">Sign In</button>
+          </form>
+        </div>
+      </div>
+      <div class="text-center mt-3">
+        <a routerLink="/dashboard/login" class="text-secondary small">
+          Employee Dashboard →
+        </a>
+      </div>
     </div>
-
-    <div>
-      <label for="password">Password</label>
-      <input
-        id="password"
-        type="password"
-        name="password"
-        [(ngModel)]="password"
-        required
-        placeholder="••••••••"
-      />
-    </div>
-
-    <div *ngIf="errorMessage">
-      {{ errorMessage }}
-    </div>
-
-    <button type="submit">Sign In</button>
-  </form>
-  <div>
-    <a routerLink="/dashboard/login" class="text-secondary small">
-      Employee Dashboard →
-    </a>
   </div>
-</div>
+</main>
