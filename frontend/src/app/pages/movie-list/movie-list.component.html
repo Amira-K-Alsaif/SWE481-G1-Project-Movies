@@ -4,7 +4,7 @@
   <!-- Page Header -->
   <div class="row g-3 align-items-end justify-content-between mb-4">
     <div class="col-12 col-lg-auto">
-      <h1 class="mb-2">Browse Movies</h1>
+      <h1 class="fw-bolder tracking-tight mb-2">Browse Movies</h1>
       <div class="d-flex flex-wrap gap-2">
         <span
           class="badge rounded-pill text-bg-secondary"
@@ -65,29 +65,41 @@
     <div class="col" *ngFor="let movie of movies">
       <div class="d-flex flex-column gap-2 h-100">
         <div
-          class="movie-card flex-grow-1"
+          class="d-flex flex-column gap-2 p-card rounded-4 min-h-card text-white bg-poster shadow-inset transition-card lift-3-hover shadow-hover-poster-hover flex-grow-1"
           [ngClass]="posterHueClass(movie.title)"
         >
-          <h5 class="movie-card-title">
-            <a [routerLink]="['/movies', movie.id]">
+          <h5 class="m-0 fw-bolder fs-card-title lh-title tracking-tight">
+            <a
+              class="text-reset text-decoration-none text-decoration-underline-hover"
+              [routerLink]="['/movies', movie.id]"
+            >
               {{ movie.title }}
             </a>
           </h5>
 
-          <div class="movie-card-meta">
-            <span class="rating-pill"> {{ movie.rating }}</span>
+          <div class="mt-auto d-flex align-items-center gap-3 small">
+            <span
+              class="badge rounded-pill bg-white text-plum fw-bolder fs-pill d-inline-flex flex-row-reverse gap-1"
+              ><span>{{ movie.rating }}</span
+              ><span aria-hidden="true">★</span></span
+            >
             <span>{{ movie.year }}</span>
           </div>
 
-          <p class="movie-card-info">
-            <span class="movie-card-label">Director:</span>
+          <p class="m-0 fs-card-info lh-info">
+            <span class="me-1 text-white-50">Director:</span>
             <span>{{ movie.director }}</span>
           </p>
 
-          <p class="movie-card-info movie-card-stars">
-            <span class="movie-card-label">Stars:</span>
+          <p
+            class="m-0 fs-card-info lh-info d-webkit-box box-orient-vertical line-clamp-2 overflow-hidden"
+          >
+            <span class="me-1 text-white-50">Stars:</span>
             <ng-container *ngFor="let star of movie.stars; let last = last">
-              <a [routerLink]="['/stars', star.starID]">{{ star.name }}</a
+              <a
+                class="text-reset text-decoration-none text-decoration-underline-hover"
+                [routerLink]="['/stars', star.starID]"
+                >{{ star.name }}</a
               ><span *ngIf="!last">, </span>
             </ng-container>
           </p>
@@ -95,7 +107,7 @@
           <div class="d-flex flex-wrap gap-1 mt-auto">
             <ng-container *ngFor="let genre of movie.genres">
               <a
-                class="genre-pill"
+                class="badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover"
                 [routerLink]="['/movies']"
                 [queryParams]="{ genre: genre.id, genreText: genre.text }"
               >

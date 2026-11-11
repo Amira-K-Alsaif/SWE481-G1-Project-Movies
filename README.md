@@ -652,7 +652,7 @@ Errors are answered as `{ "error": "<text>" }` (the customer login also has `"su
 A database loaded before the `setval` lines were added at the end of `DB/data-loading.sql` has its id sequences behind the data, and every new genre fails with a duplicate id (the import and add movie then answer `500`). Run those three `SELECT setval(...)` lines once to fix it.
 ## Phase 5: Cart
 
-The pages `cart`, `checkout` and `confirmation` use only Bootstrap classes and the shared top bar `<app-navbar>`. Their CSS files are empty, they have no `style=""` attribute, and the colors come from the Fabflix theme (see `docs/STYLE_GUIDE.md`). The texts, ids, placeholders and the order of the fields did not change, so the unit tests and the Playwright tests of the Cart still pass without changes.
+The pages `cart`, `checkout` and `confirmation` use only Bootstrap classes and the shared top bar `<app-navbar>`. The colors and sizes come from the Fabflix theme (see `docs/STYLE_GUIDE.md`). The texts, ids, placeholders and the order of the fields did not change, so the unit tests and the Playwright tests of the Cart still pass without changes.
 
 ### Pages
 
@@ -665,3 +665,31 @@ The pages `cart`, `checkout` and `confirmation` use only Bootstrap classes and t
 ### The number on the Cart link
 
 The top bar asks the backend for the cart to show how many movies it holds. The cart page already loads the cart itself, so it gives its top bar its own `CartPageBadgeService`, which does not ask a second time, and the page sets the number from the cart it loaded. The Phase 3 test of the cart page expects exactly one `GET /api/v1/cart`, so this keeps that test unchanged.
+
+## Phase 5: Home and Login
+
+The pages `home`, `login` and `dashboard-login` use only Bootstrap classes. The colors and sizes come from the Fabflix theme (see `docs/STYLE_GUIDE.md`). The `home` page uses the shared top bar `<app-navbar>`.
+
+### Pages
+
+| Page | Layout |
+| ---- | ------ |
+| `home` | A large title and the full text search: an input with a Search button, and under it the suggestions of the autocomplete in a list that opens below the input (the selected suggestion is highlighted). Under it the advanced search is a form in a card with four fields (title, year, director and star): one under the other on a phone, two per row from the `md` width and four per row from the `xl` width. Search and Clear are under the fields. Browse by Genre and Browse by Title are two cards: one under the other on a phone and side by side from the `lg` width. The genres are pill buttons and the letters are small buttons that wrap to the next line. |
+| `login` | A centered column that is narrower as the screen gets wider (`col-12` on a phone up to `col-xl-4`). It has the logo, a card with the email and the password fields, the error of a refused login as an `alert alert-danger`, a full width Sign In button, and a link to the employee dashboard login. |
+| `dashboard-login` | The same layout as `login`, with the title Employee Dashboard and without the link. |
+
+## Phase 5: Movies
+
+The pages `movie-list`, `movie-detail` and `star-detail` use only Bootstrap classes and the shared top bar `<app-navbar>`. The colors and sizes come from the Fabflix theme (see `docs/STYLE_GUIDE.md`).
+
+### Pages
+
+| Page | Layout |
+| ---- | ------ |
+| `movie-list` | The movies are cards in a Bootstrap grid (`row-cols-*`): 1 card per row on a phone, then 2, 3, 4, 5 and 6 as the screen gets wider. The header has the title, a badge for each active filter (genre, letter, full text), the Sort and Show selects, and the Previous / Next buttons with "Page x of y" are under the grid. Each card has the title, rating, year, director, the stars and the genres as links, and an Add to Cart button. The color of a card comes from its title (`posterHueClass` in `shared/poster-hue.ts`), so a movie always has the same color. |
+| `movie-detail` | A close button in the top right corner goes back to the list with the same search, sorting and page. A movie opened from a star page also shows a button with the name of the star. The title, rating and year are above a card with the director, the genres, the stars as pill buttons, and Add to Cart. |
+| `star-detail` | A close button like the one of the movie page. The name and the year of birth are above a card with the filmography: a list of links, one row per movie, with the number of movies in a badge in the header. |
+
+### Notes
+
+The rating test of the Movies reads the first `span` of the `div` that follows the title of each card (`h5 + div > span:first-child`), so the order of the elements in the card must stay the same.
