@@ -94,22 +94,22 @@ describe("MovieListComponent", () => {
       .toHaveBeenCalledWith(
         jasmine.objectContaining({
           page: 1,
-          pageSize: 12,
+          pageSize: 25,
           sortBy: "title",
           sortOrder: "asc",
         }),
       );
     expect(component.movies).withContext("movies kept").toEqual(page(3).movies);
 
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     expect(component.totalPages)
-      .withContext("pages for 30 movies, 12 per page")
+      .withContext("pages for 60 movies, 25 per page")
       .toBe(3);
 
     create({ genre: "18", genreText: "Romance" });
     expect(movieService.getMoviesByGenre)
       .withContext("genre filter: search used")
-      .toHaveBeenCalledWith(18, 1, 12, "title", "asc");
+      .toHaveBeenCalledWith(18, 1, 25, "title", "asc");
     expect(movieService.getMovies)
       .withContext("genre filter: advanced search not used")
       .not.toHaveBeenCalled();
@@ -127,7 +127,7 @@ describe("MovieListComponent", () => {
     component.loadMovies();
     expect(movieService.getMoviesByLetter)
       .withContext("letter filter: search used")
-      .toHaveBeenCalledWith("A", 1, 12, "title", "asc");
+      .toHaveBeenCalledWith("A", 1, 25, "title", "asc");
     expect(movieService.getMovies)
       .withContext("letter filter: advanced search not used")
       .not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ describe("MovieListComponent", () => {
     component.loadMovies();
     expect(movieService.fullTextSearch)
       .withContext("full-text filter: search used")
-      .toHaveBeenCalledWith("match point", 1, 12);
+      .toHaveBeenCalledWith("match point", 1, 25);
     expect(movieService.getMovies)
       .withContext("full-text filter: advanced search not used")
       .not.toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe("MovieListComponent", () => {
   });
 
   it("onSortChange: reloads from page 1 with the new sorting", () => {
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     component.currentPage = 3;
     forgetCalls();
     component.filters.sortBy = "rating";
@@ -212,22 +212,50 @@ describe("MovieListComponent", () => {
       );
   });
 
+  it('rendering: a movie with more than 3 stars shows 3 of them and "+N more", and has one link to its page', () => {
+    const manyStars = {
+      ...MATCH_POINT,
+      stars: [1, 2, 3, 4, 5].map((n) => ({
+        starID: `nm000000${n}`,
+        name: `Star ${n}`,
+      })),
+    };
+    create({}, { movies: [manyStars], totalCount: 1 });
+    expect(text()).withContext("third star").toContain("Star 3");
+    expect(text()).withContext("fourth star").not.toContain("Star 4");
+    expect(text()).withContext("more").toContain("+2 more");
+    expect(hrefs().filter((h) => h.startsWith("/movies/tt")))
+      .withContext("links to the movie page")
+      .toEqual(["/movies/tt0416320"]);
+  });
+
+  it("Show: the select shows 25, the default number of movies on a page", async () => {
+    create({}, page(25, 60));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const selects = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      "select",
+    );
+    const show = selects[2] as HTMLSelectElement;
+    expect(show.selectedOptions[0]?.textContent?.trim()).toBe("25");
+  });
+
   it("onPageSizeChange: reloads from page 1 with the new page size", () => {
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     component.currentPage = 2;
     forgetCalls();
-    component.moviesPerPage = 25;
+    component.moviesPerPage = 50;
     component.onPageSizeChange();
     expect(component.currentPage).withContext("current page").toBe(1);
     expect(movieService.getMovies)
       .withContext("search after the change")
       .toHaveBeenCalledWith(
-        jasmine.objectContaining({ page: 1, pageSize: 25 }),
+        jasmine.objectContaining({ page: 1, pageSize: 50 }),
       );
   });
 
   it("nextPage: loads the next page and does not go past the last page", () => {
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     forgetCalls();
     component.nextPage();
     expect(component.currentPage).withContext("after nextPage").toBe(2);
@@ -235,7 +263,7 @@ describe("MovieListComponent", () => {
       .withContext("search for the next page")
       .toHaveBeenCalledWith(jasmine.objectContaining({ page: 2 }));
 
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     component.currentPage = 3;
     forgetCalls();
     component.nextPage();
@@ -246,7 +274,7 @@ describe("MovieListComponent", () => {
   });
 
   it("previousPage: loads the previous page and does not go before the first page", () => {
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     component.currentPage = 2;
     forgetCalls();
     component.previousPage();
@@ -255,7 +283,7 @@ describe("MovieListComponent", () => {
       .withContext("search for the previous page")
       .toHaveBeenCalledWith(jasmine.objectContaining({ page: 1 }));
 
-    create({}, page(12, 30));
+    create({}, page(25, 60));
     forgetCalls();
     component.previousPage();
     expect(component.currentPage).withContext("on the first page").toBe(1);

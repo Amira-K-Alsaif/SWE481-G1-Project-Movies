@@ -5,7 +5,10 @@ import { FormsModule } from "@angular/forms";
 import { Observable, skip } from "rxjs";
 import { Router } from "@angular/router";
 import { MovieService } from "../../services/movie.service";
-import { MovieDetailResponse, PAGE_SIZE } from "../../models/models";
+import { MovieDetailResponse } from "../../models/models";
+
+/** The number of movies on a page of the list until the user chooses another number in "Show". */
+const LIST_PAGE_SIZE = 25;
 import { AuthService } from "../../services/auth.service";
 import { CartService } from "../../services/cart.service";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
@@ -32,7 +35,7 @@ export class MovieListComponent implements OnInit {
   totalPages = 1;
 
   /** The number of movies shown on a page. */
-  moviesPerPage = PAGE_SIZE;
+  moviesPerPage = LIST_PAGE_SIZE;
 
   /** The filters and the sorting of the current search. */
   filters = {
@@ -198,7 +201,7 @@ export class MovieListComponent implements OnInit {
     this.moviesPerPage =
       Number.isInteger(pageSize) && pageSize > 0 && pageSize <= 100
         ? pageSize
-        : PAGE_SIZE;
+        : LIST_PAGE_SIZE;
   }
 
   /**

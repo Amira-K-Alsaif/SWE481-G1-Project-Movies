@@ -1,0 +1,18 @@
+<div class="d-flex align-items-center mb-3">
+  <button
+    type="button"
+    class="btn btn-outline-light btn-sm rounded-pill px-3"
+    (click)="goBack()"
+  >
+    <span aria-hidden="true">←</span> Back
+  </button>
+  @if (showClose()) {
+    <button
+      type="button"
+      class="btn-close btn-close-white ms-auto"
+      aria-label="Close"
+      title="Close"
+      (click)="close()"
+    ></button>
+  }
+</div>

@@ -1,16 +1,7 @@
 <app-navbar (logout)="onLogout()" />
 
 <main class="container pb-5" *ngIf="star">
-  <!-- Close button: back to the movie list -->
-  <div class="d-flex mb-3">
-    <a
-      class="btn-close btn-close-white ms-auto"
-      [routerLink]="['/movies']"
-      [queryParams]="listParams"
-      aria-label="Back to Movies"
-      title="Close"
-    ></a>
-  </div>
+  <app-back-button [showClose]="true" />
   <h1 class="fw-bolder tracking-tight">{{ star.name }}</h1>
   <p class="text-secondary" *ngIf="star.birthYear">
     Born: {{ star.birthYear }}
@@ -35,7 +26,6 @@
         class="list-group-item list-group-item-action bg-transparent d-flex justify-content-between align-items-center"
         *ngFor="let movie of star.movies"
         [routerLink]="['/movies', movie.id]"
-        [state]="{ fromStar: { id: star.id, name: star.name } }"
       >
         {{ movie.title }}
         <span aria-hidden="true" class="fs-4 lh-1 text-primary-emphasis"

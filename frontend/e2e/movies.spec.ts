@@ -26,9 +26,9 @@ test.describe("Movies API is reachable", () => {
 });
 
 test.describe("Browsing movies", () => {
-  test("the movie list shows the first page of 12 movies", async ({ page }) => {
+  test("the movie list shows the first page of 25 movies", async ({ page }) => {
     await page.goto("/movies");
-    await expect(page.locator(MOVIE_LINKS)).toHaveCount(12);
+    await expect(page.locator(MOVIE_LINKS)).toHaveCount(25);
   });
 
   test("a genre link shows only the movies of that genre", async ({ page }) => {
@@ -49,7 +49,7 @@ test.describe("Browsing movies", () => {
     page,
   }) => {
     await page.goto("/movies");
-    await expect(page.locator(MOVIE_LINKS)).toHaveCount(12);
+    await expect(page.locator(MOVIE_LINKS)).toHaveCount(25);
     await page.locator("select").nth(0).selectOption("rating");
     // wait for the answer of the backend with the new order before reading the list
     const sorted = page.waitForResponse(

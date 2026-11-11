@@ -1,23 +1,7 @@
 <app-navbar (logout)="onLogout()" />
 
 <main class="container pb-5" *ngIf="movie">
-  <!-- Top bar: the way back to the star page (if opened from one) and a close button for the list -->
-  <div class="d-flex align-items-center gap-2 mb-3">
-    <a
-      class="btn btn-outline-light btn-sm rounded-pill"
-      *ngIf="fromStar"
-      [routerLink]="['/stars', fromStar.id]"
-    >
-      ← {{ fromStar.name }}
-    </a>
-    <a
-      class="btn-close btn-close-white ms-auto"
-      [routerLink]="['/movies']"
-      [queryParams]="listParams"
-      aria-label="Back to Movies"
-      title="Close"
-    ></a>
-  </div>
+  <app-back-button [showClose]="true" />
   <h1 class="fw-bolder tracking-tight mb-2">{{ movie.title }}</h1>
   <div class="d-flex align-items-center gap-3 mb-4">
     <span

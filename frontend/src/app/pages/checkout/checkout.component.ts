@@ -6,11 +6,18 @@ import { CartService } from "../../services/cart.service";
 import { AuthService } from "../../services/auth.service";
 import { AuthUser } from "../../models/models";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
+import { BackButtonComponent } from "../../shared/back-button/back-button.component";
 
 @Component({
   selector: "app-checkout",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NavbarComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    NavbarComponent,
+    BackButtonComponent,
+  ],
   templateUrl: "./checkout.component.html",
   styleUrl: "./checkout.component.css",
 })

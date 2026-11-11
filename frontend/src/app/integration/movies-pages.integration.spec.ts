@@ -68,7 +68,7 @@ describe("Movies pages with the real MovieService", () => {
       .toEqual({
         search: jasmine.objectContaining({
           page: 1,
-          pageSize: 12,
+          pageSize: 25,
           sortBy: "title",
           sortOrder: "asc",
         }),
@@ -91,7 +91,7 @@ describe("Movies pages with the real MovieService", () => {
     fixture.detectChanges();
 
     const req = http.expectOne(
-      `${api}/genre/18?page=1&pageSize=12&sortBy=title&sortOrder=asc`,
+      `${api}/genre/18?page=1&pageSize=25&sortBy=title&sortOrder=asc`,
     );
     expect(req.request.method).withContext("HTTP method").toBe("GET");
     req.flush({ movies: [MATCH_POINT], totalCount: 1 });

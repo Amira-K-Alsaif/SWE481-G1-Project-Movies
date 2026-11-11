@@ -103,6 +103,12 @@ export class HomeComponent implements OnInit {
     this.router.navigate(["/movies"], { queryParams: { fulltext: query } });
   }
 
+  /** True when at least one field of the search form has something in it. */
+  get hasSearchText(): boolean {
+    const { title, year, director, star } = this.searchForm;
+    return !!title.trim() || year != null || !!director.trim() || !!star.trim();
+  }
+
   /** Handles search form submission. */
   onSearch() {
     const { title, year, director, star } = this.searchForm;
