@@ -1,0 +1,225 @@
+/**
+ * Fabflix theme: black, violet and white, on top of Bootstrap 5.3 dark mode.
+ * This file holds no CSS rules of its own. It only overrides Bootstrap's own
+ * Sass variables and its utilities map, then imports Bootstrap.
+ * Pages use Bootstrap classes only. See docs/STYLE_GUIDE.md.
+ */
+
+@import "bootstrap/scss/functions";
+
+/* ---------- 1. Variables ---------- */
+$primary: #7c3aed;
+$font-weight-bolder: 800;
+$btn-font-weight: 600;
+$border-radius-xl: 0.875rem;
+$navbar-brand-font-size: 1.875rem;
+$navbar-brand-padding-y: 0.3125rem;
+
+$body-color-dark: #f5f2fc;
+$body-bg-dark: #09060f;
+$body-secondary-color-dark: #9a90b5;
+$body-secondary-bg-dark: #120c1f;
+$body-tertiary-bg-dark: #120c1f;
+$border-color-dark: #2b2145;
+$link-color-dark: #c4b5fd;
+$link-hover-color-dark: #fff;
+$primary-text-emphasis-dark: #c4b5fd;
+
+$card-bg: #120c1f;
+$card-border-color: #2b2145;
+$card-cap-bg: #1d1138;
+$input-bg: #0f0a1a;
+$input-focus-bg: #0f0a1a;
+$input-border-color: #2b2145;
+$input-focus-border-color: #7c3aed;
+$table-bg: transparent;
+$table-striped-bg: rgba(124, 58, 237, 0.08);
+
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+
+/* ---------- 2. Maps ---------- */
+$theme-colors: map-merge($theme-colors, ("plum": #2e1065));
+$spacers: map-merge($spacers, ("hero-top": 3.5rem, "hero-bottom": 1.75rem, "card": 0.875rem));
+
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+
+/* ---------- 3. Utilities ---------- */
+@function extend-utility($key, $new-values) {
+  $utility: map-get($utilities, $key);
+  @return map-merge(
+    $utilities,
+    (
+      $key: map-merge($utility, (values: map-merge(map-get($utility, values), $new-values)))
+    )
+  );
+}
+
+$utilities: extend-utility("line-height", ("hero": 0.95, "title": 1.05, "info": 1.45));
+$utilities: extend-utility("bg-opacity", ("16": 0.16, "28": 0.28));
+$utilities: extend-utility("border-opacity", ("18": 0.18));
+
+$utilities: map-merge(
+  $utilities,
+  (
+    "display-webkit-box": (
+      property: display,
+      class: d,
+      values: (
+        "webkit-box": -webkit-box,
+      ),
+    ),
+    "bg-opacity-hover": (
+      property: --bs-bg-opacity,
+      class: bg-opacity,
+      state: hover,
+      values: (
+        "28": 0.28,
+      ),
+    ),
+    "poster-hue": (
+      property: color,
+      class: poster-hue,
+      css-var: true,
+      css-variable-name: poster-h,
+      values: (0: 255, 1: 265, 2: 275, 3: 285, 4: 295, 5: 305, 6: 315, 7: 325),
+    ),
+    "bg-image": (
+      property: background-image,
+      class: bg,
+      values: (
+        "poster": unquote("radial-gradient(120% 60% at 20% 0%, rgba(255, 255, 255, 0.24), transparent 55%), linear-gradient(165deg, hsl(var(--bs-poster-h) 70% 42%), hsl(calc(var(--bs-poster-h) - 20) 65% 12%))"),
+        "hero-glow": unquote("radial-gradient(ellipse 55% 125% at 72% 22%, rgba(124, 58, 237, 0.5), transparent 72%)"),
+      ),
+    ),
+    "shadow-card": (
+      property: box-shadow,
+      class: shadow,
+      values: (
+        "inset": unquote("inset 0 0 0 1px rgba(255, 255, 255, 0.14)"),
+      ),
+    ),
+    "shadow-card-hover": (
+      property: box-shadow,
+      class: shadow-hover,
+      state: hover,
+      values: (
+        "poster": unquote("inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 24px 40px -16px rgba(124, 58, 237, 0.6)"),
+      ),
+    ),
+    "lift-hover": (
+      property: transform,
+      class: lift,
+      state: hover,
+      values: (
+        "3": translateY(-3px),
+      ),
+    ),
+    "transition": (
+      property: transition,
+      class: transition,
+      values: (
+        "card": unquote("box-shadow 0.25s, transform 0.25s"),
+      ),
+    ),
+    "min-height": (
+      property: min-height,
+      class: min-h,
+      values: (
+        "card": 15rem,
+      ),
+    ),
+    "max-width-ch": (
+      property: max-width,
+      class: mw,
+      values: (
+        "hero": 11ch,
+      ),
+    ),
+    "letter-spacing": (
+      property: letter-spacing,
+      class: tracking,
+      values: (
+        "tight": -0.02em,
+        "tighter": -0.03em,
+      ),
+    ),
+    "font-size-fixed": (
+      property: font-size,
+      class: fs,
+      values: (
+        "hero": clamp(2.5rem, 8vw, 5.25rem),
+        "card-title": clamp(1.125rem, 1.6vw, 1.375rem),
+        "brand": 1.875rem,
+        "card-info": 0.8125rem,
+        "pill": 0.8125rem,
+      ),
+    ),
+    "line-clamp": (
+      property: -webkit-line-clamp,
+      class: line-clamp,
+      values: (
+        "2": 2,
+      ),
+    ),
+    "box-orient": (
+      property: -webkit-box-orient,
+      class: box-orient,
+      values: (
+        "vertical": vertical,
+      ),
+    ),
+    "text-decoration-hover": (
+      property: text-decoration,
+      class: text-decoration,
+      state: hover,
+      values: (
+        "underline": underline,
+      ),
+    ),
+    "decoration-thickness": (
+      property: text-decoration-thickness,
+      class: underline-thickness,
+      values: (
+        "2": 2px,
+      ),
+    ),
+  )
+);
+
+/* ---------- 4. Bootstrap ---------- */
+@import "bootstrap/scss/root";
+@import "bootstrap/scss/reboot";
+@import "bootstrap/scss/type";
+@import "bootstrap/scss/images";
+@import "bootstrap/scss/containers";
+@import "bootstrap/scss/grid";
+@import "bootstrap/scss/tables";
+@import "bootstrap/scss/forms";
+@import "bootstrap/scss/buttons";
+@import "bootstrap/scss/transitions";
+@import "bootstrap/scss/dropdown";
+@import "bootstrap/scss/button-group";
+@import "bootstrap/scss/nav";
+@import "bootstrap/scss/navbar";
+@import "bootstrap/scss/card";
+@import "bootstrap/scss/accordion";
+@import "bootstrap/scss/breadcrumb";
+@import "bootstrap/scss/pagination";
+@import "bootstrap/scss/badge";
+@import "bootstrap/scss/alert";
+@import "bootstrap/scss/progress";
+@import "bootstrap/scss/list-group";
+@import "bootstrap/scss/close";
+@import "bootstrap/scss/toasts";
+@import "bootstrap/scss/modal";
+@import "bootstrap/scss/tooltip";
+@import "bootstrap/scss/popover";
+@import "bootstrap/scss/carousel";
+@import "bootstrap/scss/spinners";
+@import "bootstrap/scss/offcanvas";
+@import "bootstrap/scss/placeholders";
+@import "bootstrap/scss/helpers";
+@import "bootstrap/scss/utilities/api";

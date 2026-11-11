@@ -1,9 +1,11 @@
 <app-navbar (logout)="onLogout()" />
 
 <!-- Full Text Search with Autocomplete -->
-<section class="hero">
+<section class="bg-hero-glow pt-hero-top pb-hero-bottom">
   <div class="container">
-    <h1 class="hero-title mb-3">Discover Great Movies</h1>
+    <h1 class="fs-hero fw-bolder lh-hero tracking-tighter mw-hero mb-3">
+      Discover Great Movies
+    </h1>
     <p class="lead text-secondary mb-4">
       Search by title with instant suggestions
     </p>
@@ -127,7 +129,7 @@
     <section class="col-12 col-lg-6">
       <div class="card h-100">
         <div class="card-body p-4">
-          <h2 class="h4 mb-3">Browse by Genre</h2>
+          <h2 class="h4 fw-bolder tracking-tight mb-3">Browse by Genre</h2>
           <p class="text-secondary mb-0" *ngIf="genres.length === 0">
             Loading genres...
           </p>
@@ -149,7 +151,7 @@
     <section class="col-12 col-lg-6">
       <div class="card h-100">
         <div class="card-body p-4">
-          <h2 class="h4 mb-3">Browse by Title</h2>
+          <h2 class="h4 fw-bolder tracking-tight mb-3">Browse by Title</h2>
           <div class="d-flex flex-wrap gap-2">
             <a
               class="btn btn-outline-light btn-sm"

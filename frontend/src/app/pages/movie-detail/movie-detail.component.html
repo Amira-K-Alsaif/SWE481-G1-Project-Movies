@@ -18,9 +18,13 @@
       title="Close"
     ></a>
   </div>
-  <h1 class="mb-2">{{ movie.title }}</h1>
+  <h1 class="fw-bolder tracking-tight mb-2">{{ movie.title }}</h1>
   <div class="d-flex align-items-center gap-3 mb-4">
-    <span class="rating-pill"> {{ movie.rating }} / 10</span>
+    <span
+      class="badge rounded-pill bg-white text-plum fw-bolder fs-pill d-inline-flex flex-row-reverse gap-1"
+      ><span>{{ movie.rating }} / 10</span
+      ><span aria-hidden="true">★</span></span
+    >
     <span class="text-secondary">{{ movie.year }}</span>
   </div>
 

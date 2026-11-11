@@ -2,8 +2,8 @@
   class="navbar navbar-expand bg-body-tertiary border-bottom sticky-top mb-4"
 >
   <div class="container-fluid px-4 px-lg-5 flex-wrap">
-    <a class="navbar-brand brand" routerLink="/home">
-      Fab<span>flix</span>
+    <a class="navbar-brand fw-bolder tracking-tight" routerLink="/home">
+      Fab<span class="text-primary-emphasis">flix</span>
       @if (subtitle()) {
         <span class="fs-6 fw-normal text-secondary ms-2">{{ subtitle() }}</span>
       }
@@ -13,25 +13,28 @@
         <a
           class="nav-link"
           routerLink="/home"
-          routerLinkActive="active"
+          routerLinkActive="active text-decoration-underline link-underline-primary link-offset-3 underline-thickness-2"
           ariaCurrentWhenActive="page"
           >Home</a
         >
         <a
           class="nav-link"
           routerLink="/movies"
-          routerLinkActive="active"
+          routerLinkActive="active text-decoration-underline link-underline-primary link-offset-3 underline-thickness-2"
           ariaCurrentWhenActive="page"
           >Movies</a
         >
         <a
           class="nav-link"
           routerLink="/cart"
-          routerLinkActive="active"
+          routerLinkActive="active text-decoration-underline link-underline-primary link-offset-3 underline-thickness-2"
           ariaCurrentWhenActive="page"
           >Cart
           @if (cartBadge.count() > 0) {
-            <span class="cart-badge">{{ cartBadge.count() }}</span>
+            <span
+              class="cart-badge badge rounded-pill text-bg-primary ms-1 px-2 py-0 align-top"
+              >{{ cartBadge.count() }}</span
+            >
           }
         </a>
       }

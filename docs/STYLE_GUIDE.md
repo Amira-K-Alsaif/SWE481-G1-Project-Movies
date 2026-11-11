@@ -1,13 +1,13 @@
 # Fabflix style guide
 
 The look of Fabflix: black, violet and white, built on Bootstrap 5.3 dark mode.
-Every page uses Bootstrap classes plus the few classes in `frontend/src/styles.css`.
+Every page uses Bootstrap classes only. The theme is Bootstrap itself, customised through its Sass variables and utilities in `frontend/src/styles.scss`. That file holds no CSS rules of its own.
 Pages do not add their own colors, fonts or `style=""` attributes, and the component CSS files stay empty.
 
 ## Rules for every page
 
 - Do not change texts, ids, placeholders or the order of fields. The unit tests and the Playwright tests read them.
-- Do not use `style=""`. Use a Bootstrap class, or one of the classes below.
+- Do not use `style=""`. Use a Bootstrap class (the theme also adds a few Bootstrap utilities, listed below).
 - Do not write colors in a component. Use the Bootstrap classes (`btn-primary`, `text-secondary`, `text-bg-primary`) so the theme controls them.
 - Use the shared top bar: `<app-navbar (logout)="onLogout()" />`. Keep `onLogout()` in the page.
 - Check the page at 375, 768 and 1280 px wide. Nothing may scroll sideways.
@@ -25,7 +25,7 @@ Pages do not add their own colors, fonts or `style=""` attributes, and the compo
 | White   | `#f5f2fc` | Text                                  |
 | Muted   | `#9a90b5` | Secondary text (`text-secondary`)     |
 
-Headings and the logo use Bricolage Grotesque. Everything else uses Figtree. Both load from Google Fonts in `index.html`.
+The text uses the default font of Bootstrap. No font is loaded from outside the project.
 
 ## Page layout
 
@@ -100,32 +100,35 @@ Used in the movie list and on the home page. The title is an `h5`, and the `div`
   class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 row-cols-xxl-6 g-3"
 >
   <div class="col" *ngFor="let movie of movies">
-    <div class="movie-card h-100" [ngClass]="posterHueClass(movie.title)">
-      <h5 class="movie-card-title">
-        <a [routerLink]="['/movies', movie.id]">{{ movie.title }}</a>
+    <div
+      class="d-flex flex-column gap-2 p-card rounded-4 min-h-card text-white bg-poster shadow-inset transition-card lift-3-hover shadow-hover-poster-hover h-100"
+      [ngClass]="posterHueClass(movie.title)"
+    >
+      <h5 class="m-0 fw-bolder fs-card-title lh-title tracking-tight">
+        <a class="text-reset text-decoration-none text-decoration-underline-hover" [routerLink]="['/movies', movie.id]">{{ movie.title }}</a>
       </h5>
-      <div class="movie-card-meta">
-        <span class="rating-pill">{{ movie.rating }}</span>
+      <div class="mt-auto d-flex align-items-center gap-3 small">
+        <span class="badge rounded-pill bg-white text-plum fw-bolder fs-pill d-inline-flex flex-row-reverse gap-1"><span>{{ movie.rating }}</span><span aria-hidden="true">★</span></span>
         <span>{{ movie.year }}</span>
       </div>
-      <p class="movie-card-info">
-        <span class="movie-card-label">Director:</span>{{ movie.director }}
+      <p class="m-0 fs-card-info lh-info">
+        <span class="me-1 text-white-50">Director:</span>{{ movie.director }}
       </p>
-      <p class="movie-card-info movie-card-stars">
-        <span class="movie-card-label">Stars:</span>...
+      <p class="m-0 fs-card-info lh-info d-webkit-box box-orient-vertical line-clamp-2 overflow-hidden">
+        <span class="me-1 text-white-50">Stars:</span>...
       </p>
       <div class="d-flex flex-wrap gap-1 mt-auto">
-        <a class="genre-pill" ...>{{ genre.text }}</a>
+        <a class="badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover" ...>{{ genre.text }}</a>
       </div>
     </div>
   </div>
 </div>
 ```
 
-Sizes are set in `styles.css`, so a page does not add its own heights or widths. The card is tall and slim (`min-height: 15rem`), the title stays at the top, the rating, year, director and stars sit in the middle (`margin-top: auto` on `movie-card-meta`) and the genres sit at the bottom. The grid shows 1, 2, 3, 4, 5 and 6 cards per row from phone to large screen. Links inside a card have no underline until the mouse is over them.
+The sizes come from the utilities above (`min-h-card`, `p-card`, `fs-card-title`, `fs-card-info`). The card is tall and slim, the title stays at the top, the rating, year, director and stars sit in the middle (`mt-auto` on the meta row) and the genres sit at the bottom. The grid shows 1, 2, 3, 4, 5 and 6 cards per row from phone to large screen. Links inside a card have no underline until the mouse is over them.
 
 In the component, expose the helper: `posterHueClass = posterHueClass;` (import it from `../../shared/poster-hue`).
-`rating-pill` adds the star with CSS, so the text of the span stays the number only.
+The star sits after the number in the HTML and is shown before it with `flex-row-reverse`, so the text of the first span stays the number the test reads. The poster colour comes from `poster-hue-0` to `poster-hue-7`, defined as a Bootstrap utility in `styles.scss`.
 
 ## Detail pages (movie and star)
 
@@ -147,14 +150,14 @@ A movie opened from a star page also shows a pill button with the star's name (`
 
 ## Link rows
 
-A list of links to other pages (for example the filmography) uses `list-group-item list-group-item-action bg-transparent d-flex justify-content-between align-items-center filmography-link`. The class `filmography-link` adds the arrow at the end of the row.
+A list of links to other pages (for example the filmography) uses `list-group-item list-group-item-action bg-transparent d-flex justify-content-between align-items-center`. The arrow at the end of the row is `<span aria-hidden="true" class="fs-4 lh-1 text-primary-emphasis">›</span>`.
 
 ## Home page hero
 
 ```html
-<section class="hero">
+<section class="bg-hero-glow pt-hero-top pb-hero-bottom">
   <div class="container">
-    <h1 class="hero-title">Discover Great Movies</h1>
+    <h1 class="fs-hero fw-bolder lh-hero tracking-tighter mw-hero">Discover Great Movies</h1>
     ...
   </div>
 </section>
@@ -162,7 +165,11 @@ A list of links to other pages (for example the filmography) uses `list-group-it
 
 ## Pull request checklist
 
-- [ ] Only Bootstrap classes and the classes of this guide. No `style=""`, no colors, component CSS files empty.
+- [ ] Only Bootstrap classes (including the utilities of `styles.scss`). No `style=""`, no colors, component CSS files empty.
 - [ ] Texts, ids, placeholders and field order are unchanged.
 - [ ] The page looks right at 375, 768 and 1280 px and matches the design preview.
 - [ ] `npm run lint`, `npm run format` and `npm test` pass. The Playwright tests that touch the page pass.
+
+## What `styles.scss` adds to Bootstrap
+
+Only Bootstrap's own mechanisms are used: Sass variables (colors, fonts, card, input and table colors) and the `$utilities` map. The extra classes are Bootstrap utilities: `bg-poster`, `bg-hero-glow`, `poster-hue-0` to `poster-hue-7`, `shadow-inset`, `shadow-hover-poster-hover`, `lift-3-hover`, `transition-card`, `min-h-card`, `p-card`, `mw-hero`, `fs-hero`, `fs-brand`, `fs-card-title`, `fs-card-info`, `fs-pill`, `lh-hero`, `lh-title`, `lh-info`, `tracking-tight`, `tracking-tighter`, `d-webkit-box`, `box-orient-vertical`, `line-clamp-2`, `text-decoration-underline-hover`, `underline-thickness-2`, `bg-opacity-16`, `bg-opacity-28`, `bg-opacity-28-hover`, `border-opacity-18`, `text-plum`.
