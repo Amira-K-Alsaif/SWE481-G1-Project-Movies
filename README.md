@@ -693,3 +693,17 @@ The pages `movie-list`, `movie-detail` and `star-detail` use only Bootstrap clas
 ### Notes
 
 The rating test of the Movies reads the first `span` of the `div` that follows the title of each card (`h5 + div > span:first-child`), so the order of the elements in the card must stay the same.
+
+## Phase 5: Employee Dashboard
+
+The page `dashboard` uses only Bootstrap classes and the shared top bar `<app-navbar [links]="false" subtitle="Employee Dashboard">`. The colors and sizes come from the Fabflix theme (see `docs/STYLE_GUIDE.md`). The texts, ids, placeholders and the order of the fields did not change, so the unit tests and the Playwright tests of the dashboard still pass without changes. The only change in `dashboard.component.ts` is `NavbarComponent` in its `imports`. The page was checked at 375, 768 and 1280 px: nothing scrolls sideways and the forms are one field under the other on a phone.
+
+### Pages
+
+| Page | Layout |
+| ---- | ------ |
+| `dashboard` | The four tabs (Insert Star, Database Metadata, Add Movie, Import Movies Data) are in a bar under the top bar, with the same link classes as Home / Movies / Cart: gray, and the active tab is white and underlined. They wrap to a second line on a phone. Insert Star, Add Movie and Import Movies Data are centered cards with the form layout of `checkout` (`row g-3`, `col-12 col-md-6`, `form-label`, `form-control`): the fields are one under the other on a phone and two per row from the `md` width, and the three XML files are always one under the other. The main button is `btn-primary`, and the messages are `alert alert-success` and `alert alert-danger`. After an import, the summary is a `table-responsive` table with the numbers, and the sample errors are in an `alert alert-danger`. Database Metadata shows each table in a card with its name in the header and the columns in a `table-responsive` table: one card per row on a phone and two per row from the `lg` width. |
+
+### index.html and styles.css
+
+`index.html` no longer loads Google Fonts (the text uses the default font of Bootstrap) and its `body` has `overflow-x-hidden`. `styles.css` is deleted: the theme is in `styles.scss`, the only style file that `angular.json` loads.

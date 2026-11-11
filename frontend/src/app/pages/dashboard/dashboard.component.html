@@ -1,268 +1,352 @@
-<!-- Navbar -->
-<nav>
-  <span>Employee Dashboard</span>
-  <div>
-    <button (click)="onLogout()">Logout</button>
-  </div>
-</nav>
+<app-navbar
+  [links]="false"
+  subtitle="Employee Dashboard"
+  (logout)="onLogout()"
+/>
 
-<div>
-  <!-- Tabs -->
-  <ul>
-    <li>
+<!-- Tabs: the same structure and link classes as the shared navbar -->
+<nav class="navbar navbar-expand mb-4">
+  <div class="container-fluid px-4 px-lg-5 flex-wrap">
+    <div class="navbar-nav flex-wrap align-items-center gap-3">
       <button
+        type="button"
+        class="nav-link link-underline-primary link-offset-3 underline-thickness-2"
         [class.active]="activeTab === 'star'"
+        [class.text-decoration-underline]="activeTab === 'star'"
         (click)="activeTab = 'star'"
       >
         Insert Star
       </button>
-    </li>
-    <li>
       <button
+        type="button"
+        class="nav-link link-underline-primary link-offset-3 underline-thickness-2"
         [class.active]="activeTab === 'metadata'"
+        [class.text-decoration-underline]="activeTab === 'metadata'"
         (click)="activeTab = 'metadata'"
       >
         Database Metadata
       </button>
-    </li>
-    <li>
       <button
+        type="button"
+        class="nav-link link-underline-primary link-offset-3 underline-thickness-2"
         [class.active]="activeTab === 'movie'"
+        [class.text-decoration-underline]="activeTab === 'movie'"
         (click)="activeTab = 'movie'"
       >
         Add Movie
       </button>
-    </li>
-    <li>
       <button
+        type="button"
+        class="nav-link link-underline-primary link-offset-3 underline-thickness-2"
         [class.active]="activeTab === 'import'"
+        [class.text-decoration-underline]="activeTab === 'import'"
         (click)="activeTab = 'import'"
       >
         Import Movies Data
       </button>
-    </li>
-  </ul>
-
-  <!-- Insert Star Tab -->
-  <div *ngIf="activeTab === 'star'">
-    <div>
-      <div>
-        <h5>Insert New Star</h5>
-        <div>
-          <label for="starName"> Name <span>*</span> </label>
-          <input
-            id="starName"
-            type="text"
-            [(ngModel)]="starName"
-            placeholder="e.g. John Doe"
-          />
-        </div>
-        <div>
-          <label for="birthYear"> Birth Year <span>(optional)</span> </label>
-          <input
-            id="birthYear"
-            type="number"
-            [(ngModel)]="starBirthYear"
-            placeholder="e.g. 1990"
-            min="1800"
-            max="2100"
-          />
-        </div>
-
-        <div *ngIf="starSuccessMessage">
-          {{ starSuccessMessage }}
-        </div>
-        <div *ngIf="starErrorMessage">
-          {{ starErrorMessage }}
-        </div>
-
-        <button (click)="insertStar()">Insert Star</button>
-      </div>
     </div>
   </div>
+</nav>
 
-  <!-- Metadata Tab -->
-  <div *ngIf="activeTab === 'metadata'">
-    <div *ngIf="!metadataLoaded && !metadataError">Loading metadata...</div>
-    <div *ngIf="metadataError">{{ metadataError }}</div>
-    <div *ngFor="let table of metadata">
-      <div>
-        {{ table.table }}
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Column</th>
-            <th>Type</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let col of table.columns">
-            <td>{{ col.name }}</td>
-            <td>{{ col.type }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
+<main class="container pb-5">
+  <div class="row justify-content-center">
+    <!-- The forms are centered; the metadata uses the full width -->
+    <div
+      class="col-12"
+      [ngClass]="{ 'col-md-10 col-lg-8': activeTab !== 'metadata' }"
+    >
+      <!-- Insert Star Tab -->
+      <div class="card" *ngIf="activeTab === 'star'">
+        <div class="card-body">
+          <h5 class="fw-bolder tracking-tight mb-3">Insert New Star</h5>
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="starName">
+                Name <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="starName"
+                type="text"
+                [(ngModel)]="starName"
+                placeholder="e.g. John Doe"
+              />
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="birthYear">
+                Birth Year <span class="text-secondary small">(optional)</span>
+              </label>
+              <input
+                class="form-control"
+                id="birthYear"
+                type="number"
+                [(ngModel)]="starBirthYear"
+                placeholder="e.g. 1990"
+                min="1800"
+                max="2100"
+              />
+            </div>
+          </div>
 
-  <!-- Movie Tab -->
-  <div *ngIf="activeTab === 'movie'">
-    <div>
-      <div>
-        <h5>Add New Movie</h5>
+          <div class="alert alert-success mt-3 mb-0" *ngIf="starSuccessMessage">
+            {{ starSuccessMessage }}
+          </div>
+          <div class="alert alert-danger mt-3 mb-0" *ngIf="starErrorMessage">
+            {{ starErrorMessage }}
+          </div>
 
-        <div>
-          <label for="movieTitle"> Title <span>*</span> </label>
-          <input
-            id="movieTitle"
-            type="text"
-            [(ngModel)]="movie.title"
-            placeholder="e.g. Inception"
-          />
-        </div>
-
-        <div>
-          <label for="movieYear"> Year <span>*</span> </label>
-          <input
-            id="movieYear"
-            type="number"
-            [(ngModel)]="movie.year"
-            placeholder="e.g. 2010"
-            min="1800"
-            max="2100"
-          />
-        </div>
-
-        <div>
-          <label for="movieDirector"> Director <span>*</span> </label>
-          <input
-            id="movieDirector"
-            type="text"
-            [(ngModel)]="movie.director"
-            placeholder="e.g. Christopher Nolan"
-          />
-        </div>
-
-        <div>
-          <label for="movieStar"> Star Name <span>*</span> </label>
-          <input
-            id="movieStar"
-            type="text"
-            [(ngModel)]="movie.starName"
-            placeholder="e.g. Leonardo DiCaprio"
-          />
-        </div>
-
-        <div>
-          <label for="movieGenre"> Genre <span>*</span> </label>
-          <input
-            id="movieGenre"
-            type="text"
-            [(ngModel)]="movie.genreName"
-            placeholder="e.g. Sci-Fi"
-          />
-        </div>
-
-        <div *ngIf="movieSuccessMessage">
-          {{ movieSuccessMessage }}
-        </div>
-        <div *ngIf="movieErrorMessage">
-          {{ movieErrorMessage }}
-        </div>
-
-        <button (click)="addMovie()">Add Movie</button>
-      </div>
-    </div>
-  </div>
-
-  <div *ngIf="activeTab === 'import'">
-    <div>
-      <div>
-        <h5>Import XML Data</h5>
-        <p>
-          Upload <code>mains243.xml</code>, <code>actors63.xml</code>, and
-          <code>casts124.xml</code> to bulk-import movies, stars, and genres.
-          Existing records are skipped automatically.
-        </p>
-
-        <div>
-          <label for="mainsFile"> mains243.xml <span>*</span> </label>
-          <input
-            id="mainsFile"
-            type="file"
-            accept=".xml"
-            (change)="onFileSelected($event, 'mains')"
-          />
-        </div>
-
-        <div>
-          <label for="actorsFile"> actors63.xml <span>*</span> </label>
-          <input
-            id="actorsFile"
-            type="file"
-            accept=".xml"
-            (change)="onFileSelected($event, 'actors')"
-          />
-        </div>
-
-        <div>
-          <label for="castsFile"> casts124.xml <span>*</span> </label>
-          <input
-            id="castsFile"
-            type="file"
-            accept=".xml"
-            (change)="onFileSelected($event, 'casts')"
-          />
-        </div>
-
-        <button (click)="triggerImport()" [disabled]="importing">
-          <span *ngIf="!importing">Run Import</span>
-          <span *ngIf="importing">Importing... this may take a while</span>
-        </button>
-
-        <div *ngIf="importResult">
-          <div>Import complete!</div>
-          <table>
-            <tbody>
-              <tr>
-                <td>Movies inserted&ngsp;</td>
-                <td>{{ importResult.moviesInserted }}</td>
-              </tr>
-              <tr>
-                <td>Movies skipped&ngsp;</td>
-                <td>{{ importResult.moviesSkipped }}</td>
-              </tr>
-              <tr>
-                <td>Genres inserted&ngsp;</td>
-                <td>{{ importResult.genresInserted }}</td>
-              </tr>
-              <tr>
-                <td>Stars inserted&ngsp;</td>
-                <td>{{ importResult.starsInserted }}</td>
-              </tr>
-              <tr>
-                <td>Stars skipped&ngsp;</td>
-                <td>{{ importResult.starsSkipped }}</td>
-              </tr>
-              <tr>
-                <td>Errors&ngsp;</td>
-                <td>{{ importResult.errorCount }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div *ngIf="importResult.errors.length > 0">
-            <p>Sample errors (first 20):</p>
-            <ul>
-              <li *ngFor="let err of importResult.errors">{{ err }}</li>
-            </ul>
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button
+              class="btn btn-primary"
+              type="button"
+              (click)="insertStar()"
+            >
+              Insert Star
+            </button>
           </div>
         </div>
+      </div>
 
-        <div *ngIf="importError">
-          {{ importError }}
+      <!-- Metadata Tab -->
+      <div *ngIf="activeTab === 'metadata'">
+        <p
+          class="text-secondary mb-0"
+          *ngIf="!metadataLoaded && !metadataError"
+        >
+          Loading metadata...
+        </p>
+        <div class="alert alert-danger" *ngIf="metadataError">
+          {{ metadataError }}
+        </div>
+        <div class="row g-4">
+          <div class="col-12 col-lg-6" *ngFor="let table of metadata">
+            <div class="card h-100">
+              <div class="card-header">
+                <p class="mb-0 fw-semibold">{{ table.table }}</p>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Column</th>
+                      <th>Type</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let col of table.columns">
+                      <td>{{ col.name }}</td>
+                      <td>{{ col.type }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Movie Tab -->
+      <div class="card" *ngIf="activeTab === 'movie'">
+        <div class="card-body">
+          <h5 class="fw-bolder tracking-tight mb-3">Add New Movie</h5>
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="movieTitle">
+                Title <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="movieTitle"
+                type="text"
+                [(ngModel)]="movie.title"
+                placeholder="e.g. Inception"
+              />
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="movieYear">
+                Year <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="movieYear"
+                type="number"
+                [(ngModel)]="movie.year"
+                placeholder="e.g. 2010"
+                min="1800"
+                max="2100"
+              />
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="movieDirector">
+                Director <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="movieDirector"
+                type="text"
+                [(ngModel)]="movie.director"
+                placeholder="e.g. Christopher Nolan"
+              />
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="movieStar">
+                Star Name <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="movieStar"
+                type="text"
+                [(ngModel)]="movie.starName"
+                placeholder="e.g. Leonardo DiCaprio"
+              />
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="movieGenre">
+                Genre <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="movieGenre"
+                type="text"
+                [(ngModel)]="movie.genreName"
+                placeholder="e.g. Sci-Fi"
+              />
+            </div>
+          </div>
+
+          <div
+            class="alert alert-success mt-3 mb-0"
+            *ngIf="movieSuccessMessage"
+          >
+            {{ movieSuccessMessage }}
+          </div>
+          <div class="alert alert-danger mt-3 mb-0" *ngIf="movieErrorMessage">
+            {{ movieErrorMessage }}
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-primary" type="button" (click)="addMovie()">
+              Add Movie
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Import Tab -->
+      <div class="card" *ngIf="activeTab === 'import'">
+        <div class="card-body">
+          <h5 class="fw-bolder tracking-tight mb-3">Import XML Data</h5>
+          <p class="text-secondary mb-3">
+            Upload <code>mains243.xml</code>, <code>actors63.xml</code>, and
+            <code>casts124.xml</code> to bulk-import movies, stars, and genres.
+            Existing records are skipped automatically.
+          </p>
+
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="mainsFile">
+                mains243.xml <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="mainsFile"
+                type="file"
+                accept=".xml"
+                (change)="onFileSelected($event, 'mains')"
+              />
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="actorsFile">
+                actors63.xml <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="actorsFile"
+                type="file"
+                accept=".xml"
+                (change)="onFileSelected($event, 'actors')"
+              />
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="castsFile">
+                casts124.xml <span class="text-secondary small">*</span>
+              </label>
+              <input
+                class="form-control"
+                id="castsFile"
+                type="file"
+                accept=".xml"
+                (change)="onFileSelected($event, 'casts')"
+              />
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button
+              class="btn btn-primary"
+              type="button"
+              (click)="triggerImport()"
+              [disabled]="importing"
+            >
+              <span *ngIf="!importing">Run Import</span>
+              <span *ngIf="importing">Importing... this may take a while</span>
+            </button>
+          </div>
+
+          <div *ngIf="importResult">
+            <div class="alert alert-success mt-3">Import complete!</div>
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <tbody>
+                  <tr>
+                    <td>Movies inserted&ngsp;</td>
+                    <td class="text-end">{{ importResult.moviesInserted }}</td>
+                  </tr>
+                  <tr>
+                    <td>Movies skipped&ngsp;</td>
+                    <td class="text-end">{{ importResult.moviesSkipped }}</td>
+                  </tr>
+                  <tr>
+                    <td>Genres inserted&ngsp;</td>
+                    <td class="text-end">{{ importResult.genresInserted }}</td>
+                  </tr>
+                  <tr>
+                    <td>Stars inserted&ngsp;</td>
+                    <td class="text-end">{{ importResult.starsInserted }}</td>
+                  </tr>
+                  <tr>
+                    <td>Stars skipped&ngsp;</td>
+                    <td class="text-end">{{ importResult.starsSkipped }}</td>
+                  </tr>
+                  <tr>
+                    <td>Errors&ngsp;</td>
+                    <td class="text-end">{{ importResult.errorCount }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div
+              class="alert alert-danger mb-0"
+              *ngIf="importResult.errors.length > 0"
+            >
+              <p class="mb-2">Sample errors (first 20):</p>
+              <ul class="small mb-0">
+                <li *ngFor="let err of importResult.errors">{{ err }}</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="alert alert-danger mt-3 mb-0" *ngIf="importError">
+            {{ importError }}
+          </div>
         </div>
       </div>
     </div>
   </div>
-</div>
+</main>

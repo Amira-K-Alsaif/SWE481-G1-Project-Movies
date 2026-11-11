@@ -5,11 +5,12 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { Router, RouterModule } from "@angular/router";
 import { DashboardService } from "../../services/dashboard.service";
 import { ImportResult, TableMetadata } from "../../models/models";
+import { NavbarComponent } from "../../shared/navbar/navbar.component";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, NavbarComponent],
   templateUrl: "./dashboard.component.html",
 })
 export class DashboardComponent implements OnInit {
