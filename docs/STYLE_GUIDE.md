@@ -79,8 +79,8 @@ Put a form inside `<div class="card"><div class="card-body">...</div></div>` whe
 ## Tables
 
 ```html
-<div class="table-responsive">
-  <table class="table table-striped align-middle">
+<div class="table-responsive border rounded-3">
+  <table class="table table-striped align-middle mb-0">
     ...
   </table>
 </div>
@@ -105,20 +105,34 @@ Used in the movie list and on the home page. The title is an `h5`, and the `div`
       [ngClass]="posterHueClass(movie.title)"
     >
       <h5 class="m-0 fw-bolder fs-card-title lh-title tracking-tight">
-        <a class="text-reset text-decoration-none text-decoration-underline-hover" [routerLink]="['/movies', movie.id]">{{ movie.title }}</a>
+        <a
+          class="text-reset text-decoration-none text-decoration-underline-hover"
+          [routerLink]="['/movies', movie.id]"
+          >{{ movie.title }}</a
+        >
       </h5>
       <div class="mt-auto d-flex align-items-center gap-3 small">
-        <span class="badge rounded-pill bg-white text-plum fw-bolder fs-pill d-inline-flex flex-row-reverse gap-1"><span>{{ movie.rating }}</span><span aria-hidden="true">★</span></span>
+        <span
+          class="badge rounded-pill bg-white text-plum fw-bolder fs-pill d-inline-flex flex-row-reverse gap-1"
+          ><span>{{ movie.rating }}</span
+          ><span aria-hidden="true">★</span></span
+        >
         <span>{{ movie.year }}</span>
       </div>
       <p class="m-0 fs-card-info lh-info">
         <span class="me-1 text-white-50">Director:</span>{{ movie.director }}
       </p>
-      <p class="m-0 fs-card-info lh-info d-webkit-box box-orient-vertical line-clamp-2 overflow-hidden">
+      <p
+        class="m-0 fs-card-info lh-info d-webkit-box box-orient-vertical line-clamp-2 overflow-hidden"
+      >
         <span class="me-1 text-white-50">Stars:</span>...
       </p>
       <div class="d-flex flex-wrap gap-1 mt-auto">
-        <a class="badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover" ...>{{ genre.text }}</a>
+        <a
+          class="badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover"
+          ...
+          >{{ genre.text }}</a
+        >
       </div>
     </div>
   </div>
@@ -130,23 +144,21 @@ The sizes come from the utilities above (`min-h-card`, `p-card`, `fs-card-title`
 In the component, expose the helper: `posterHueClass = posterHueClass;` (import it from `../../shared/poster-hue`).
 The star sits after the number in the HTML and is shown before it with `flex-row-reverse`, so the text of the first span stays the number the test reads. The poster colour comes from `poster-hue-0` to `poster-hue-7`, defined as a Bootstrap utility in `styles.scss`.
 
-## Detail pages (movie and star)
+## Back and close buttons
 
-Detail pages have a close button in the top right corner instead of a "Back" button. It goes back to the movie list with the same search, sorting and page:
+A page that is opened from another page (movie, star, checkout) starts with the shared `<app-back-button />`. The main pages (home, movies, cart, login, dashboard) do not have it.
 
 ```html
-<div class="d-flex mb-3">
-  <a
-    class="btn-close btn-close-white ms-auto"
-    [routerLink]="['/movies']"
-    [queryParams]="listParams"
-    aria-label="Back to Movies"
-    title="Close"
-  ></a>
-</div>
+<main class="container pb-5">
+  <app-back-button [showClose]="true" />
+  ...
+</main>
 ```
 
-A movie opened from a star page also shows a pill button with the star's name (`btn btn-outline-light btn-sm rounded-pill`). The star page passes `[state]="{ fromStar: { id, name } }"` on its movie links.
+Add `BackButtonComponent` to the `imports` (`../../shared/back-button/back-button.component`).
+
+- **Back** goes to the page the user came from. When the page is opened directly it goes to `/movies`, or to the path in `fallback` (for example `<app-back-button fallback="/cart" />`).
+- **X** (`[showClose]="true"`) closes all the movie and star pages and returns to the page where the user started, with its search, sorting and page. `PageOriginService` (`shared/page-origin.service.ts`) remembers that page. The movie and star pages use it. Checkout has only Back.
 
 ## Link rows
 
@@ -157,7 +169,9 @@ A list of links to other pages (for example the filmography) uses `list-group-it
 ```html
 <section class="bg-hero-glow pt-hero-top pb-hero-bottom">
   <div class="container">
-    <h1 class="fs-hero fw-bolder lh-hero tracking-tighter mw-hero">Discover Great Movies</h1>
+    <h1 class="fs-hero fw-bolder lh-hero tracking-tighter mw-hero">
+      Discover Great Movies
+    </h1>
     ...
   </div>
 </section>

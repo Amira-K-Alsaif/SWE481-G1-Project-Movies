@@ -7,12 +7,19 @@ import { MovieDetailResponse } from "../../models/models";
 import { AuthService } from "../../services/auth.service";
 import { CartService } from "../../services/cart.service";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
+import { BackButtonComponent } from "../../shared/back-button/back-button.component";
 import { CartBadgeService } from "../../shared/cart-badge.service";
 
 @Component({
   selector: "app-movie-detail",
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, NavbarComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    FormsModule,
+    NavbarComponent,
+    BackButtonComponent,
+  ],
   templateUrl: "./movie-detail.component.html",
   styleUrl: "./movie-detail.component.css",
 })
@@ -22,10 +29,6 @@ export class MovieDetailComponent implements OnInit {
   private cartBadge = inject(CartBadgeService);
 
   movie!: MovieDetailResponse;
-
-  /** The star page this movie was opened from, so the page can offer a way back to it. */
-  fromStar: { id: string; name: string } | null =
-    history.state?.fromStar ?? null;
 
   constructor(
     private authService: AuthService,

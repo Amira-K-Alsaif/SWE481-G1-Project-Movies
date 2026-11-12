@@ -5,11 +5,12 @@ import { MovieService } from "../../services/movie.service";
 import { StarDetailResponse } from "../../models/models";
 import { AuthService } from "../../services/auth.service";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
+import { BackButtonComponent } from "../../shared/back-button/back-button.component";
 
 @Component({
   selector: "app-star-detail",
   standalone: true,
-  imports: [CommonModule, RouterModule, NavbarComponent],
+  imports: [CommonModule, RouterModule, NavbarComponent, BackButtonComponent],
   templateUrl: "./star-detail.component.html",
   styleUrl: "./star-detail.component.css",
 })

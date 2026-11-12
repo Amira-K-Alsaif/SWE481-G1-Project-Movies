@@ -50,10 +50,10 @@
         [(ngModel)]="moviesPerPage"
         (change)="onPageSizeChange()"
       >
-        <option [value]="10">10</option>
-        <option [value]="25">25</option>
-        <option [value]="50">50</option>
-        <option [value]="100">100</option>
+        <option [ngValue]="10">10</option>
+        <option [ngValue]="25">25</option>
+        <option [ngValue]="50">50</option>
+        <option [ngValue]="100">100</option>
       </select>
     </div>
   </div>
@@ -65,12 +65,12 @@
     <div class="col" *ngFor="let movie of movies">
       <div class="d-flex flex-column gap-2 h-100">
         <div
-          class="d-flex flex-column gap-2 p-card rounded-4 min-h-card text-white bg-poster shadow-inset transition-card lift-3-hover shadow-hover-poster-hover flex-grow-1"
+          class="position-relative d-flex flex-column gap-2 p-card rounded-4 min-h-card text-white bg-poster shadow-inset transition-card lift-3-hover shadow-hover-poster-hover flex-grow-1"
           [ngClass]="posterHueClass(movie.title)"
         >
           <h5 class="m-0 fw-bolder fs-card-title lh-title tracking-tight">
             <a
-              class="text-reset text-decoration-none text-decoration-underline-hover"
+              class="text-reset text-decoration-none text-decoration-underline-hover stretched-link"
               [routerLink]="['/movies', movie.id]"
             >
               {{ movie.title }}
@@ -92,22 +92,30 @@
           </p>
 
           <p
-            class="m-0 fs-card-info lh-info d-webkit-box box-orient-vertical line-clamp-2 overflow-hidden"
+            class="m-0 fs-card-info lh-info d-webkit-box box-orient-vertical line-clamp-3 overflow-hidden"
           >
             <span class="me-1 text-white-50">Stars:</span>
-            <ng-container *ngFor="let star of movie.stars; let last = last">
+            <ng-container
+              *ngFor="let star of movie.stars.slice(0, 3); let last = last"
+            >
               <a
-                class="text-reset text-decoration-none text-decoration-underline-hover"
+                class="position-relative z-3 text-reset text-decoration-none text-decoration-underline-hover"
                 [routerLink]="['/stars', star.starID]"
                 >{{ star.name }}</a
-              ><span *ngIf="!last">, </span>
+              ><span *ngIf="!last || movie.stars.length > 3">, </span>
             </ng-container>
+            <span
+              class="fw-semibold text-decoration-underline"
+              *ngIf="movie.stars.length > 3"
+              >+{{ movie.stars.length - 3 }} more</span
+            >
+            >
           </p>
 
           <div class="d-flex flex-wrap gap-1 mt-auto">
             <ng-container *ngFor="let genre of movie.genres">
               <a
-                class="badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover"
+                class="position-relative z-3 badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover"
                 [routerLink]="['/movies']"
                 [queryParams]="{ genre: genre.id, genreText: genre.text }"
               >

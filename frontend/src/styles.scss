@@ -39,8 +39,20 @@ $table-striped-bg: rgba(124, 58, 237, 0.08);
 @import "bootstrap/scss/variables-dark";
 
 /* ---------- 2. Maps ---------- */
-$theme-colors: map-merge($theme-colors, ("plum": #2e1065));
-$spacers: map-merge($spacers, ("hero-top": 3.5rem, "hero-bottom": 1.75rem, "card": 0.875rem));
+$theme-colors: map-merge(
+  $theme-colors,
+  (
+    "plum": #2e1065,
+  )
+);
+$spacers: map-merge(
+  $spacers,
+  (
+    "hero-top": 3.5rem,
+    "hero-bottom": 1.75rem,
+    "card": 0.875rem,
+  )
+);
 
 @import "bootstrap/scss/maps";
 @import "bootstrap/scss/mixins";
@@ -52,14 +64,37 @@ $spacers: map-merge($spacers, ("hero-top": 3.5rem, "hero-bottom": 1.75rem, "card
   @return map-merge(
     $utilities,
     (
-      $key: map-merge($utility, (values: map-merge(map-get($utility, values), $new-values)))
+      $key: map-merge(
+          $utility,
+          (
+            values: map-merge(map-get($utility, values), $new-values),
+          )
+        ),
     )
   );
 }
 
-$utilities: extend-utility("line-height", ("hero": 0.95, "title": 1.05, "info": 1.45));
-$utilities: extend-utility("bg-opacity", ("16": 0.16, "28": 0.28));
-$utilities: extend-utility("border-opacity", ("18": 0.18));
+$utilities: extend-utility(
+  "line-height",
+  (
+    "hero": 0.95,
+    "title": 1.05,
+    "info": 1.45,
+  )
+);
+$utilities: extend-utility(
+  "bg-opacity",
+  (
+    "16": 0.16,
+    "28": 0.28,
+  )
+);
+$utilities: extend-utility(
+  "border-opacity",
+  (
+    "18": 0.18,
+  )
+);
 
 $utilities: map-merge(
   $utilities,
@@ -84,14 +119,27 @@ $utilities: map-merge(
       class: poster-hue,
       css-var: true,
       css-variable-name: poster-h,
-      values: (0: 255, 1: 265, 2: 275, 3: 285, 4: 295, 5: 305, 6: 315, 7: 325),
+      values: (
+        0: 255,
+        1: 265,
+        2: 275,
+        3: 285,
+        4: 295,
+        5: 305,
+        6: 315,
+        7: 325,
+      ),
     ),
     "bg-image": (
       property: background-image,
       class: bg,
       values: (
-        "poster": unquote("radial-gradient(120% 60% at 20% 0%, rgba(255, 255, 255, 0.24), transparent 55%), linear-gradient(165deg, hsl(var(--bs-poster-h) 70% 42%), hsl(calc(var(--bs-poster-h) - 20) 65% 12%))"),
-        "hero-glow": unquote("radial-gradient(ellipse 55% 125% at 72% 22%, rgba(124, 58, 237, 0.5), transparent 72%)"),
+        "poster": unquote(
+            "radial-gradient(120% 60% at 20% 0%, rgba(255, 255, 255, 0.24), transparent 55%), linear-gradient(165deg, hsl(var(--bs-poster-h) 70% 42%), hsl(calc(var(--bs-poster-h) - 20) 65% 12%))"
+          ),
+        "hero-glow": unquote(
+            "radial-gradient(ellipse 55% 50% at 72% 50%, rgba(124, 58, 237, 0.5), transparent 100%)"
+          ),
       ),
     ),
     "shadow-card": (
@@ -106,7 +154,9 @@ $utilities: map-merge(
       class: shadow-hover,
       state: hover,
       values: (
-        "poster": unquote("inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 24px 40px -16px rgba(124, 58, 237, 0.6)"),
+        "poster": unquote(
+            "inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 24px 40px -16px rgba(124, 58, 237, 0.6)"
+          ),
       ),
     ),
     "lift-hover": (
@@ -162,6 +212,7 @@ $utilities: map-merge(
       class: line-clamp,
       values: (
         "2": 2,
+        "3": 3,
       ),
     ),
     "box-orient": (
