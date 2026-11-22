@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { environment } from "../src/environments/environment";
+import { loginAsCustomer } from "./support/customer-login";
 
 /**
  * End-to-end scenarios for the Movies feature. They need the real backend and
@@ -14,6 +15,8 @@ const BACKEND = environment.backendBaseUrl;
 
 /** Links on the movie list that open a movie page, one per movie card. */
 const MOVIE_LINKS = 'a[href^="/movies/tt"]';
+
+test.beforeEach(({ page }) => loginAsCustomer(page));
 
 test.describe("Movies API is reachable", () => {
   test("GET /genres answers 200 with the 23 genres", async ({ request }) => {

@@ -707,3 +707,71 @@ The page `dashboard` uses only Bootstrap classes and the shared top bar `<app-na
 ### index.html and styles.css
 
 `index.html` no longer loads Google Fonts (the text uses the default font of Bootstrap) and its `body` has `overflow-x-hidden`. `styles.css` is deleted: the theme is in `styles.scss`, the only style file that `angular.json` loads.
+
+## Phase 6: Customer sessions and access control
+
+The customer login now starts a **server-side session**: who is logged in is kept on the backend, and the browser only holds a random session id in an HttpOnly cookie. The 7 customer pages (`home`, `movies`, `movies/:id`, `stars/:id`, `cart`, `checkout`, `confirmation`) open only with a customer session, also when their URL is typed directly. The JSON answers of login, logout and authenticate did not change.
+
+### Session design
+
+| Part | How it works |
+| ---- | ------------ |
+| Store | `auth.SessionStore` (`@Singleton`): a `ConcurrentHashMap` in the memory of the backend, from session id to the owner (`CustomerPrincipal(id, email)` or `EmployeePrincipal(email)`) and its last use. No database table is added. |
+| Session id | 32 bytes from `SecureRandom`, Base64-URL without padding (43 characters). It holds no customer data. A login always gets a new id and ends the session sent with the request. |
+| Expiry | A session ends after `SESSION_IDLE_TIMEOUT` (default 30 minutes) without a request. Every lookup checks it on the server and refreshes the last use in one atomic step (`computeIfPresent`). Expired sessions that are never used again are swept when a new session starts (at most once a minute). |
+| Cookies | Customers use `fabflix_customer_sid`, employees `fabflix_employee_sid`, so one browser can be logged in on both sides. `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` from `SESSION_COOKIE_SECURE`, no `Max-Age` (the expiry is checked on the server). Logout ends the session on the server and expires the cookie. |
+| Limits | Sessions are lost when the backend restarts and are not shared between several backend instances. |
+
+### Endpoints
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/v1/user/login` | As before, and on success also starts a customer session and sets `fabflix_customer_sid`. A refused login sets no cookie. |
+| `POST /api/v1/user/logout` | Ends the customer session and expires the cookie. Still `200` with no session. The employee session of the same browser is kept. |
+| `GET /api/v1/user/authenticate` | `200 { "id", "email" }` for a live customer session, otherwise `401 { "success": false, "error": "Not authenticated" }` (no cookie, unknown, forged or expired id, or an employee session). |
+
+### Shared code (`backend/app/auth/`)
+
+Other controllers use these instead of reading cookies themselves.
+
+| Name | Use |
+| ---- | --- |
+| `CustomerAction` | `customerAction { implicit request => ... request.customerId ... }`. Without a customer session it answers `401 { "error": "Not authenticated" }`. |
+| `EmployeeAction` | `employeeAction { implicit request => ... request.employee.email ... }` (also `employeeAction(parse.multipartFormData)`). `401 { "error": "Not authenticated" }` with no session, `403 { "error": "Forbidden" }` with only a customer session. |
+| `Sessions.startCustomer(user)(result)` / `startEmployee(email)(result)` | Start a session and add its cookie to `result`. |
+| `Sessions.endCustomer(result)` / `endEmployee(result)` | End the session of the request and expire its cookie. |
+| `Sessions.customer(request)` / `employee(request)` / `customerId(request)` | Read the logged-in customer or employee, or `None`. |
+
+### Environment variables
+
+| Variable | Default | Use |
+| -------- | ------- | --- |
+| `FRONTEND_ORIGIN` | `http://localhost:4200` | The only origin allowed by CORS. CORS sends `Access-Control-Allow-Credentials: true`, so the origin is never `*`. |
+| `SESSION_COOKIE_SECURE` | `false` | The `Secure` flag of the session cookies. Set it to `true` when the app runs on HTTPS. |
+| `SESSION_IDLE_TIMEOUT` | `30 minutes` | How long a session may stay unused (any HOCON duration, e.g. `15m`). |
+
+They are read in `backend/conf/app.conf` and listed in `config/config.example.env`.
+
+### Frontend
+
+- `credentialsInterceptor` (`interceptors/credentials.interceptor.ts`) adds `withCredentials: true` to every request, so the cookies reach the backend. It is registered in `app.config.ts` with `provideHttpClient(withInterceptors([...]))`.
+- `authGuard` (`guards/auth.guard.ts`) is on the 7 customer routes. It opens the page when `AuthService.currentUser` is set, and otherwise asks `GET /api/v1/user/authenticate`. On `401` or any error it goes to the login page (`/`).
+- `guestGuard` is on the login page: a customer who is already logged in goes to `/home`.
+- `AuthService.restoreSession()` fills `currentUser` from `authenticate`, so the login survives a page refresh (then only `id` and `email` are known; the checkout page reads `id`).
+
+### Tests
+
+| File | What it checks |
+| ---- | -------------- |
+| `backend/test/unit/auth/SessionStoreSpec.scala` | Id format and randomness, lookup, removal, idle expiry, sweep, 50 threads at once. |
+| `backend/test/unit/auth/AuthActionsSpec.scala` | `CustomerAction` 401, `EmployeeAction` 401 and 403, and that both run with the right session. |
+| `backend/test/unit/controllers/UserSessionSpec.scala` | The cookie only holds an opaque id and is HttpOnly / SameSite=Lax; authenticate after login, after logout, with no cookie, with a forged, tampered or expired id (300 ms timeout), with an employee session; two customers at once; CORS with credentials. |
+| `backend/test/integration/UserSessionIntegrationSpec.scala` | Login, authenticate and logout with real customers of the database. |
+| `frontend/src/app/interceptors/credentials.interceptor.spec.ts` | `withCredentials` on every method, including `FormData`. |
+| `frontend/src/app/guards/auth.guard.spec.ts` | `authGuard` with a session, without one, and when the backend fails; `guestGuard`. |
+| `frontend/src/app/services/auth.service.spec.ts` | Two new tests for `restoreSession()`. |
+| `frontend/e2e/access-control.spec.ts` | Each protected page opened directly without login lands on `/`; after login they open (also after a refresh); after logout they are blocked again; the cookie is HttpOnly. |
+
+The end-to-end tests that open customer pages log in first with the shared step `loginAsCustomer(page)` (`frontend/e2e/support/customer-login.ts`): `cart.e2e.spec.ts`, `movies.spec.ts` and `search.spec.ts` (in `test.beforeEach`), and the "adds a movie" journey of `dashboard.spec.ts` (it opens a movie page). Their checks did not change.
+
+Run them like the other tests: `sbt test` in `backend/`, `npm test` and `npx playwright test` in `frontend/` (with the backend running).

@@ -9,24 +9,28 @@ import { CheckoutComponent } from "./pages/checkout/checkout.component";
 import { ConfirmationComponent } from "./pages/confirmation/confirmation.component";
 import { DashboardLoginComponent } from "./pages/dashboard-login/dashboard-login.component";
 import { DashboardComponent } from "./pages/dashboard/dashboard.component";
+import { authGuard, guestGuard } from "./guards/auth.guard";
 
 export const routes: Routes = [
-  { path: "", component: LoginComponent },
-  { path: "home", component: HomeComponent },
-  { path: "movies", component: MovieListComponent },
+  { path: "", component: LoginComponent, canActivate: [guestGuard] },
+  { path: "home", component: HomeComponent, canActivate: [authGuard] },
+  { path: "movies", component: MovieListComponent, canActivate: [authGuard] },
   {
     path: "movies/:id",
     component: MovieDetailComponent,
+    canActivate: [authGuard],
   },
   {
     path: "stars/:id",
     component: StarDetailComponent,
+    canActivate: [authGuard],
   },
-  { path: "cart", component: CartComponent },
-  { path: "checkout", component: CheckoutComponent },
+  { path: "cart", component: CartComponent, canActivate: [authGuard] },
+  { path: "checkout", component: CheckoutComponent, canActivate: [authGuard] },
   {
     path: "confirmation",
     component: ConfirmationComponent,
+    canActivate: [authGuard],
   },
   { path: "dashboard/login", component: DashboardLoginComponent },
   {

@@ -4,14 +4,18 @@ import javax.inject._
 import play.api.mvc._
 import play.api.libs.json._
 import play.api.Logger
+import auth.Sessions
 import models.UserModel
 import scala.util.control.NonFatal
 
-/** Controller for user account actions: login, logout, session check. */
+/** Controller for user account actions: login, logout, session check. The customer session is kept on the server (see
+  * auth.Sessions); the browser only gets an opaque session id in an HttpOnly cookie.
+  */
 @Singleton
 class UserController @Inject() (
   val controllerComponents: ControllerComponents,
-  userModel: UserModel
+  userModel: UserModel,
+  sessions: Sessions
 ) extends BaseController {
 
   /** User login
@@ -19,6 +23,7 @@ class UserController @Inject() (
     * Logic:
     *   - Accepts email and password
     *   - Validates credentials against the database
+    *   - On success, starts a new customer session and sets its cookie
     *
     * @request
     *   POST /api/v1/user/login
@@ -37,12 +42,14 @@ class UserController @Inject() (
         case (Some(e), Some(p)) =>
           userModel.findByCredentials(e, p) match {
             case Some(user) =>
-              Ok(
-                Json.obj(
-                  "id"        -> user.id,
-                  "firstname" -> user.firstname,
-                  "lastname"  -> user.lastname,
-                  "email"     -> user.email
+              sessions.startCustomer(user)(
+                Ok(
+                  Json.obj(
+                    "id"        -> user.id,
+                    "firstname" -> user.firstname,
+                    "lastname"  -> user.lastname,
+                    "email"     -> user.email
+                  )
                 )
               )
             case None => invalidCredentials
@@ -64,7 +71,8 @@ class UserController @Inject() (
   /** User logout
     *
     * Logic:
-    *   - Ends the current user's authenticated state
+    *   - Ends the current user's session on the server and expires its cookie
+    *   - Answers 200 even when there is no session
     *
     * @request
     *   POST /api/v1/user/logout
@@ -72,14 +80,13 @@ class UserController @Inject() (
     *   200 { "success": true, "message": "Logged out successfully" }
     */
   def logout() = Action { implicit request =>
-    // No server session yet (Phase 6), so there is nothing to end here
-    Ok(Json.obj("success" -> true, "message" -> "Logged out successfully"))
+    sessions.endCustomer(Ok(Json.obj("success" -> true, "message" -> "Logged out successfully")))
   }
 
   /** Authenticate user session
     *
     * Logic:
-    *   - Checks whether the current request is authenticated
+    *   - Checks whether the current request has a live customer session (an employee session is not enough)
     *   - Used on app startup to restore login state
     *
     * @request
@@ -88,6 +95,9 @@ class UserController @Inject() (
     *   200 { "id": 1, "email": "user@example.com" } 401 { "success": false, "error": "Not authenticated" }
     */
   def authenticate() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+    sessions.customer(request) match {
+      case Some(customer) => Ok(Json.obj("id" -> customer.id, "email" -> customer.email))
+      case None           => Unauthorized(Json.obj("success" -> false, "error" -> "Not authenticated"))
+    }
   }
 }

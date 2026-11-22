@@ -1,4 +1,5 @@
 import { expect, Page, test } from "@playwright/test";
+import { loginAsCustomer } from "./support/customer-login";
 
 /**
  * End-to-end journeys of the employee dashboard. They need the real backend
@@ -45,6 +46,7 @@ test("journey: an employee adds a movie, which can then be opened like any movie
   page,
 }) => {
   const title = `P3E Movie ${run}`;
+  await loginAsCustomer(page);
   await loginAsEmployee(page);
   await page.getByRole("button", { name: "Add Movie" }).first().click();
   await page.fill("#movieTitle", title);

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loginAsCustomer } from "./support/customer-login";
 
 /**
  * End-to-end scenarios for searching movies from the home page: advanced
@@ -9,6 +10,8 @@ import { expect, test } from "@playwright/test";
  * (tt0416320 and tt0495621), "Casablanca Driver" (tt0381077), no "Inception".
  */
 const MOVIE_LINKS = 'a[href^="/movies/tt"]';
+
+test.beforeEach(({ page }) => loginAsCustomer(page));
 
 test.describe("Advanced search form", () => {
   test("searching by title shows the matching movies on the movie list", async ({

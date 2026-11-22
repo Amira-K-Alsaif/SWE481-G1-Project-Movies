@@ -103,6 +103,33 @@ describe("AuthService", () => {
       expect(service.currentUser).toBeUndefined();
     });
 
+    it("is restored from GET /api/v1/user/authenticate after a page refresh", () => {
+      let received: unknown;
+      service.restoreSession().subscribe((u) => (received = u));
+      const req = http.expectOne(`${base}/authenticate`);
+      expect(req.request.method).toBe("GET");
+      req.flush({ id: 490001, email: "jbrown@ics185.edu" });
+      expect(service.currentUser).toEqual({
+        id: 490001,
+        email: "jbrown@ics185.edu",
+      });
+      expect(received).toEqual(service.currentUser);
+    });
+
+    it("is cleared and the 401 reaches the caller when there is no session", () => {
+      service.currentUser = user;
+      let error: HttpErrorResponse | undefined;
+      service.restoreSession().subscribe({ error: (e) => (error = e) });
+      http
+        .expectOne(`${base}/authenticate`)
+        .flush(
+          { success: false, error: "Not authenticated" },
+          { status: 401, statusText: "Unauthorized" },
+        );
+      expect(error?.status).toBe(401);
+      expect(service.currentUser).toBeUndefined();
+    });
+
     it("is cleared after logout", () => {
       service.login("jbrown@ics185.edu", "keyboard").subscribe();
       http.expectOne(`${base}/login`).flush(user);
