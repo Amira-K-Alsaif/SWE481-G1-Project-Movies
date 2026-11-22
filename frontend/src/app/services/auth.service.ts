@@ -10,8 +10,9 @@ export class AuthService {
   private baseUrl = environment.backendBaseUrl;
 
   /**
-   * The customer who logged in, kept in memory only (lost on page refresh
-   * until sessions arrive in Phase 6). The checkout page reads its id.
+   * The customer who logged in. The checkout page reads its id. It is kept in
+   * memory, and after a page refresh `restoreSession()` fills it again from
+   * the server-side session (then only `id` and `email` are known).
    */
   currentUser?: AuthUser;
 
@@ -37,5 +38,18 @@ export class AuthService {
   /** Checks whether the user is authenticated. The backend responds 401 if not. */
   authenticate(): Observable<AuthUser> {
     return this.http.get<AuthUser>(`${this.baseUrl}/api/v1/user/authenticate`);
+  }
+
+  /**
+   * Restores `currentUser` from the customer session of the backend. Errors
+   * (401 without a session) reach the caller, and `currentUser` is cleared.
+   */
+  restoreSession(): Observable<AuthUser> {
+    return this.authenticate().pipe(
+      tap({
+        next: (user) => (this.currentUser = user),
+        error: () => (this.currentUser = undefined),
+      }),
+    );
   }
 }

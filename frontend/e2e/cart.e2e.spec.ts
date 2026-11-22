@@ -1,4 +1,5 @@
 import { expect, Page, test } from "@playwright/test";
+import { loginAsCustomer } from "./support/customer-login";
 
 /**
  * End-to-end user journeys of the Cart (Phase 3). They need the real backend
@@ -14,6 +15,8 @@ import { expect, Page, test } from "@playwright/test";
  */
 const MATCH_POINT = "/movies/tt0416320";
 const CASABLANCA_DRIVER = "/movies/tt0381077";
+
+test.beforeEach(({ page }) => loginAsCustomer(page));
 
 /** Opens the page of a movie and clicks "Add to Cart" once the backend has answered. */
 async function addToCart(page: Page, moviePath: string) {
