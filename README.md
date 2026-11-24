@@ -67,6 +67,7 @@ PostgreSQL
 │   ├── conf/
 │   │   ├── application.conf         # DB, CORS, and module configuration (reads .env values)
 │   │   ├── app.conf                 # Backend port and frontend URL
+│   │   ├── log4j2.xml               # Log4J: console and backend/logs/fabflix.log
 │   │   └── routes                   # URL → controller mapping
 │   └── app/
 │       ├── controllers/             # HomeController, UserController, MovieController,
@@ -775,3 +776,53 @@ They are read in `backend/conf/app.conf` and listed in `config/config.example.en
 The end-to-end tests that open customer pages log in first with the shared step `loginAsCustomer(page)` (`frontend/e2e/support/customer-login.ts`): `cart.e2e.spec.ts`, `movies.spec.ts` and `search.spec.ts` (in `test.beforeEach`), and the "adds a movie" journey of `dashboard.spec.ts` (it opens a movie page). Their checks did not change.
 
 Run them like the other tests: `sbt test` in `backend/`, `npm test` and `npx playwright test` in `frontend/` (with the backend running).
+
+## Phase 6: Logging (Log4J)
+
+The backend logs with **Log4J 2** instead of Play's default Logback. Play and the libraries write through SLF4J, so their messages go to Log4J too. In `build.sbt` the `PlayLogback` plugin is disabled, `log4j-core` and `log4j-slf4j2-impl` are added, and Logback is excluded from the dependencies so Log4J is the only logging backend.
+
+### Configuration (`backend/conf/log4j2.xml`)
+
+| Part | How it works |
+| ---- | ------------ |
+| Outputs | The console and the file `backend/logs/fabflix.log` (the folder is created on the first start). |
+| Rotation | A new file every day or at 10 MB. The last 10 old files are kept, compressed as `fabflix-<date>-<n>.log.gz`. |
+| Level | `INFO` for everything, `WARN` for jOOQ (its banner, and the SQL with the bound values, stay out of the log). |
+| Format | `2026-12-01 10:15:30.123 INFO  [thread] logger.name - message` |
+| Git | `logs/` and `*.log` are in `.gitignore`, so no log file is pushed to GitHub. |
+
+### What is logged
+
+| Event | Level | Where |
+| ----- | ----- | ----- |
+| Login succeeded (customer or employee) | `INFO` | `auth.Sessions.startCustomer` / `startEmployee` |
+| Logout (only when a session existed) | `INFO` | `auth.Sessions.endCustomer` / `endEmployee` |
+| Customer login failed (wrong email or password) | `WARN` | `UserController.invalidCredentials` |
+| Request refused with `401` or `403` by `CustomerAction` / `EmployeeAction` | `WARN` | `AuthActions.refuse` |
+| Errors (a failed query, a failed checkout, ...) | `ERROR` | the `logger.error(...)` calls of the controllers, with the stack trace |
+
+The security events are written by `auth.AuditLog` (logger name `audit`), for example:
+
+```
+2026-12-01 10:15:30.123 INFO  [play-dev-mode-pekko.actor.default-dispatcher-6] audit - Login succeeded: role=customer user=490001
+2026-12-01 10:15:41.870 WARN  [play-dev-mode-pekko.actor.default-dispatcher-7] audit - Login failed: role=customer user=jbrown@ics185.edu
+2026-12-01 10:16:02.004 WARN  [play-dev-mode-pekko.actor.default-dispatcher-7] audit - Access refused: status=401 GET /api/v1/cart
+```
+
+A password or a session id is never logged. Values that come from the request (the email, the path) go through `AuditLog.sanitize`, which replaces line breaks and tabs and keeps 100 characters, so a user cannot add fake lines to the log.
+
+### How to add a log line in your files
+
+1. Add one logger to the class (the controllers already have it): `private val logger = Logger(getClass)` with `import play.api.Logger`.
+2. Use the level that fits: `logger.info` for a normal event, `logger.warn` for something refused or unexpected that the app handled, `logger.error("what failed", error)` for a failure (pass the exception, so the stack trace is written).
+3. Write the event first, then `key=value` pairs: `logger.info(s"Movie added: id=$id")`.
+4. Never log a password, a card number, a session id or the whole request body. Pass a value that comes from the user through `AuditLog.sanitize`.
+5. Employee login (`DashboardController`): call `AuditLog.loginFailed("employee", email)` when the credentials are refused. The successful login and the logout are logged by `Sessions`.
+
+### Tests
+
+| File | What it checks |
+| ---- | -------------- |
+| `backend/test/unit/logging/LoggingSetupSpec.scala` | Log4J is the SLF4J backend and Logback is not on the classpath; `AuditLog.sanitize` removes line breaks and tabs and limits the length. |
+
+To see the log: start the backend (`sbt run` in `backend/`), log in and out, then open `backend/logs/fabflix.log`.

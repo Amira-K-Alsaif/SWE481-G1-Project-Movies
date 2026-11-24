@@ -3,7 +3,8 @@ organization := "ksu.edu.sa"
 
 version := "1.0-SNAPSHOT"
 
-lazy val root = (project in file(".")).enablePlugins(PlayScala)
+// Play logs with Log4J (conf/log4j2.xml) instead of its default Logback
+lazy val root = (project in file(".")).enablePlugins(PlayScala).disablePlugins(PlayLogback)
 
 scalaVersion := "2.13.18"
 
@@ -17,6 +18,19 @@ libraryDependencies ++= Seq(
 )
 
 libraryDependencies += jdbc
+
+val log4jVersion = "2.24.3"
+
+libraryDependencies ++= Seq(
+  "org.apache.logging.log4j" % "log4j-core"       % log4jVersion,
+  "org.apache.logging.log4j" % "log4j-slf4j2-impl" % log4jVersion
+)
+
+// Another library brings Logback, so it is removed and Log4J is the only logging backend
+excludeDependencies ++= Seq(
+  ExclusionRule("ch.qos.logback", "logback-classic"),
+  ExclusionRule("ch.qos.logback", "logback-core")
+)
 
 Test / parallelExecution := false
 

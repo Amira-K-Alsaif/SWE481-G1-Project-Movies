@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Log4J configuration. Logs go to the console and to backend/logs/fabflix.log (the logs/ folder is in .gitignore). -->
+<Configuration status="WARN">
+  <Properties>
+    <Property name="pattern">%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%t] %logger{36} - %msg%n</Property>
+    <Property name="dir">logs</Property>
+  </Properties>
+
+  <Appenders>
+    <Console name="Console" target="SYSTEM_OUT">
+      <PatternLayout pattern="${pattern}"/>
+    </Console>
+
+    <!-- A new file every day, or when the file reaches 10 MB; the last 10 old files are kept (compressed) -->
+    <RollingFile name="File" fileName="${dir}/fabflix.log" filePattern="${dir}/fabflix-%d{yyyy-MM-dd}-%i.log.gz">
+      <PatternLayout pattern="${pattern}"/>
+      <Policies>
+        <TimeBasedTriggeringPolicy/>
+        <SizeBasedTriggeringPolicy size="10 MB"/>
+      </Policies>
+      <DefaultRolloverStrategy max="10"/>
+    </RollingFile>
+  </Appenders>
+
+  <Loggers>
+    <!-- jOOQ prints its banner, and the SQL with the bound values at lower levels -->
+    <Logger name="org.jooq" level="warn"/>
+    <Root level="info">
+      <AppenderRef ref="Console"/>
+      <AppenderRef ref="File"/>
+    </Root>
+  </Loggers>
+</Configuration>

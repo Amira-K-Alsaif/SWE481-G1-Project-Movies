@@ -4,7 +4,7 @@ import javax.inject._
 import play.api.mvc._
 import play.api.libs.json._
 import play.api.Logger
-import auth.Sessions
+import auth.{AuditLog, Sessions}
 import models.UserModel
 import scala.util.control.NonFatal
 
@@ -52,9 +52,9 @@ class UserController @Inject() (
                   )
                 )
               )
-            case None => invalidCredentials
+            case None => invalidCredentials(email)
           }
-        case _ => invalidCredentials
+        case _ => invalidCredentials(email)
       }
     catch {
       case NonFatal(error) =>
@@ -65,8 +65,10 @@ class UserController @Inject() (
 
   private val logger = Logger(getClass)
 
-  private def invalidCredentials: Result =
+  private def invalidCredentials(email: Option[String]): Result = {
+    AuditLog.loginFailed("customer", email.getOrElse("-"))
     Unauthorized(Json.obj("success" -> false, "error" -> "Invalid email or password"))
+  }
 
   /** User logout
     *
