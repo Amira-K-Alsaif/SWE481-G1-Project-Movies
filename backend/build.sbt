@@ -22,7 +22,7 @@ libraryDependencies += jdbc
 val log4jVersion = "2.24.3"
 
 libraryDependencies ++= Seq(
-  "org.apache.logging.log4j" % "log4j-core"       % log4jVersion,
+  "org.apache.logging.log4j" % "log4j-core"        % log4jVersion,
   "org.apache.logging.log4j" % "log4j-slf4j2-impl" % log4jVersion
 )
 
