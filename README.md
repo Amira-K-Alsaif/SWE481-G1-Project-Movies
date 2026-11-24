@@ -777,6 +777,18 @@ The end-to-end tests that open customer pages log in first with the shared step 
 
 Run them like the other tests: `sbt test` in `backend/`, `npm test` and `npx playwright test` in `frontend/` (with the backend running).
 
+## Phase 6: Movies access control
+
+All 8 Movies endpoints need a customer session. `MovieController` wraps each one with `CustomerAction` (see `backend/app/auth/`), so a request without a live customer session (no cookie, an unknown, forged or expired id, or an employee session) answers `401 { "error": "Not authenticated" }` and does not reach the models. With a session the answers are the same as in Phase 4. The pages already need a login, and the frontend sends the session cookie with every request (`credentialsInterceptor`), so they work as before.
+
+| File | What changed in the tests |
+| ---- | ------------------------- |
+| `backend/test/support/ApiClient.scala` | `get` and `search` send the cookie of a new customer session (`ApiClient.customerCookie`); `getWithoutSession` and `searchWithoutSession` send none. The Movies integration, stress and robustness tests use it, so their checks did not change. |
+| `backend/test/unit/controllers/MovieControllerSpec.scala` | The requests send a session cookie. New tests: every action answers `401` without a session or with a forged id, and the model is never asked. |
+| `backend/test/integration/MovieApiIntegrationSpec.scala` | New test: all 8 endpoints answer `401` without a session, on the real database. |
+| `backend/test/integration/DashboardApiIntegrationSpec.scala`, `backend/test/stress/UserDashboardStressSpec.scala` | The two requests to the Movies API send a customer cookie. |
+| `frontend/e2e/movies.spec.ts` | The API check uses `page.request` (it shares the login cookie of the page). New test: `GET /genres` answers `401` without a login. |
+
 ## Phase 6: Logging (Log4J)
 
 The backend logs with **Log4J 2** instead of Play's default Logback. Play and the libraries write through SLF4J, so their messages go to Log4J too. In `build.sbt` the `PlayLogback` plugin is disabled, `log4j-core` and `log4j-slf4j2-impl` are added, and Logback is excluded from the dependencies so Log4J is the only logging backend.

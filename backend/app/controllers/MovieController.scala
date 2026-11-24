@@ -1,5 +1,6 @@
 package controllers
 
+import auth.CustomerAction
 import javax.inject._
 import play.api.mvc._
 import play.api.libs.json._
@@ -9,10 +10,13 @@ import models.MovieModel
 import models.StarModel
 import scala.util.control.NonFatal
 
-/** Controller for managing movies: search, details, genre, title, star info. */
+/** Controller for managing movies: search, details, genre, title, star info. Every endpoint needs a customer session:
+  * without one it answers 401 { "error": "Not authenticated" } (see auth.CustomerAction).
+  */
 @Singleton
 class MovieController @Inject() (
   val controllerComponents: ControllerComponents,
+  customerAction: CustomerAction,
   genreModel: GenreModel,
   movieModel: MovieModel,
   starModel: StarModel
@@ -64,7 +68,7 @@ class MovieController @Inject() (
     *   "rating": 8.8, "genres": [ { "id": 19, "text": "Sci-Fi" }, { "id": 3, "text": "Adventure" } ], "stars": [ {
     *   "starID": "nm0000138", "name": "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
-  def search() = Action { implicit request =>
+  def search() = customerAction { implicit request =>
     request.body.asJson.flatMap(json => (json \ "search").asOpt[JsObject]) match {
       case None => BadRequest(Json.obj("error" -> "Search criteria are required"))
       case Some(criteria) =>
@@ -106,7 +110,7 @@ class MovieController @Inject() (
     *   "genres": [ { "id": 19, "text": "Sci-Fi" }, ... ], "stars": [ { "starID": "nm0000138", "name": "Leonardo
     *   DiCaprio" }, ... ] } 404 { "success": false, "error": "Movie not found" }
     */
-  def movieDetail(movieID: String) = Action { implicit request =>
+  def movieDetail(movieID: String) = customerAction { implicit request =>
     safely {
       movieModel.findById(movieID) match {
         case Some(movie) => Ok(movieJson(movie))
@@ -125,7 +129,7 @@ class MovieController @Inject() (
     * @return
     *   200 [ { "id": 5, "text": "Biography" }, ... ]
     */
-  def getGenres() = Action { implicit request =>
+  def getGenres() = customerAction { implicit request =>
     safely {
       Ok(JsArray(genreModel.all().map(g => Json.obj("id" -> g.getId.intValue, "text" -> g.getName))))
     }
@@ -145,7 +149,7 @@ class MovieController @Inject() (
     *   "rating": 8.8, "genres": [ { "id": 19, "text": "Sci-Fi" }, ... ], "stars": [ { "starID": "nm0000138", "name":
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
-  def moviesByGenre(genre: String) = Action { implicit request =>
+  def moviesByGenre(genre: String) = customerAction { implicit request =>
     genre.toIntOption match {
       case None => BadRequest(Json.obj("error" -> "Genre must be a number"))
       case Some(genreId) =>
@@ -177,7 +181,7 @@ class MovieController @Inject() (
     *   "rating": 8.8, "genres": [ { "id": 19, "text": "Sci-Fi" }, ... ], "stars": [ { "starID": "nm0000138", "name":
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 42 }
     */
-  def moviesByTitle(title: String) = Action { implicit request =>
+  def moviesByTitle(title: String) = customerAction { implicit request =>
     safely {
       val movies = movieModel.findByTitleOptimized(
         title,
@@ -203,7 +207,7 @@ class MovieController @Inject() (
     *   200 { "id": "nm0000138", "name": "Leonardo DiCaprio", "birthYear": 1974, "movies": [ { "id": "tt1375666",
     *   "title": "Inception" }, ... ] } 404 { "error": "Star not found" }
     */
-  def starDetail(starID: String) = Action { implicit request =>
+  def starDetail(starID: String) = customerAction { implicit request =>
     safely {
       starModel.findById(starID) match {
         case Some(star) =>
@@ -233,7 +237,7 @@ class MovieController @Inject() (
     *   "rating": 8.8, "genres": [ { "id": 19, "text": "Sci-Fi" }, ... ], "stars": [ { "starID": "nm0000138", "name":
     *   "Leonardo DiCaprio" }, ... ] }, ... ], "totalCount": 3 } 400 { "error": "Query is required" }
     */
-  def fullTextSearch() = Action { implicit request =>
+  def fullTextSearch() = customerAction { implicit request =>
     request.getQueryString("q").map(_.trim).filter(_.nonEmpty) match {
       case None => BadRequest(Json.obj("error" -> "Query is required"))
       case Some(query) =>
@@ -256,7 +260,7 @@ class MovieController @Inject() (
     *   200 [] — query is shorter than 3 characters 200 [ { "id": "tt1375666", "title": "Inception" }, ... ] — up to 10
     *   matches, when query is 3+ characters
     */
-  def autocomplete() = Action { implicit request =>
+  def autocomplete() = customerAction { implicit request =>
     request.getQueryString("q").map(_.trim).filter(_.length >= 3) match {
       case None => Ok(Json.arr())
       case Some(query) =>

@@ -19,12 +19,20 @@ const MOVIE_LINKS = 'a[href^="/movies/tt"]';
 test.beforeEach(({ page }) => loginAsCustomer(page));
 
 test.describe("Movies API is reachable", () => {
-  test("GET /genres answers 200 with the 23 genres", async ({ request }) => {
-    const response = await request.get(`${BACKEND}/api/v1/movie/genres`);
+  test("GET /genres answers 200 with the 23 genres", async ({ page }) => {
+    // page.request shares the cookies of the logged-in page
+    const response = await page.request.get(`${BACKEND}/api/v1/movie/genres`);
     expect(response.status(), "genres endpoint status").toBe(200);
     const genres = (await response.json()) as { id: number; text: string }[];
     expect(genres).toHaveLength(23);
     expect(genres).toContainEqual({ id: 1, text: "Action" });
+  });
+
+  test("GET /genres answers 401 without a login", async ({ request }) => {
+    // the request fixture has no cookies, so there is no customer session
+    const response = await request.get(`${BACKEND}/api/v1/movie/genres`);
+    expect(response.status(), "genres endpoint status").toBe(401);
+    expect(await response.json()).toEqual({ error: "Not authenticated" });
   });
 });
 
