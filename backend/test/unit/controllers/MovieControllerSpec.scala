@@ -279,8 +279,8 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
   }
   "Every Movies action" must {
     "answer 401 'Not authenticated' without a customer session, and never ask the model" in {
-      val f = new Fixture()
-      val c = f.controller
+      val f            = new Fixture()
+      val c            = f.controller
       val unauthorized = Json.obj("error" -> "Not authenticated")
       val gets = Seq(
         "movieDetail"    -> c.movieDetail("tt0416320"),
