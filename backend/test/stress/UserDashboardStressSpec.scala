@@ -130,8 +130,10 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with UserD
   "Dashboard writes and customer logins at the same time" must {
     s"answer $employees employees adding stars and movies while $users customers log in and browse, without 5xx" in {
       try {
+        val browseRequest = FakeRequest(GET, "/api/v1/movie/genres").withCookies(ApiClient.customerCookie(app))
+
         val writes = (0 until employees).flatMap(i => Seq(addStar(client, i), addMovie(client, movie(i))))
-        val browse = (1 to users).map(_ => timed(client.sendAsync(FakeRequest(GET, "/api/v1/movie/genres"))))
+        val browse = (1 to users).map(_ => timed(client.sendAsync(browseRequest)))
         val logins = customerLogins(users)
         val w      = await(Future.sequence(writes))
         val g      = await(Future.sequence(browse))

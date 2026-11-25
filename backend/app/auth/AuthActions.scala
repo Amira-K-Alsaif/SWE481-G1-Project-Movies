@@ -1,5 +1,6 @@
 package auth
 
+import auth.AuthActions.{Forbidden, NotAuthenticated, refuse}
 import javax.inject.{Inject, Singleton}
 import play.api.libs.json.Json
 import play.api.mvc._
@@ -27,7 +28,7 @@ class CustomerAction @Inject() (sessions: Sessions, val parser: BodyParsers.Defa
   override def invokeBlock[A](request: Request[A], block: CustomerRequest[A] => Future[Result]): Future[Result] =
     sessions.customer(request) match {
       case Some(customer) => block(new CustomerRequest(customer, request))
-      case None           => Future.successful(AuthActions.NotAuthenticated)
+      case None           => Future.successful(refuse(request, NotAuthenticated))
     }
 }
 
@@ -46,12 +47,18 @@ class EmployeeAction @Inject() (sessions: Sessions, val parser: BodyParsers.Defa
   override def invokeBlock[A](request: Request[A], block: EmployeeRequest[A] => Future[Result]): Future[Result] =
     sessions.employee(request) match {
       case Some(employee)                               => block(new EmployeeRequest(employee, request))
-      case None if sessions.customer(request).isDefined => Future.successful(AuthActions.Forbidden)
-      case None                                         => Future.successful(AuthActions.NotAuthenticated)
+      case None if sessions.customer(request).isDefined => Future.successful(refuse(request, Forbidden))
+      case None                                         => Future.successful(refuse(request, NotAuthenticated))
     }
 }
 
 object AuthActions {
   val NotAuthenticated: Result = Results.Unauthorized(Json.obj("error" -> "Not authenticated"))
   val Forbidden: Result        = Results.Forbidden(Json.obj("error" -> "Forbidden"))
+
+  /** Writes the refused request to the audit log and gives back `result`. */
+  def refuse(request: RequestHeader, result: Result): Result = {
+    AuditLog.accessRefused(request, result.header.status)
+    result
+  }
 }

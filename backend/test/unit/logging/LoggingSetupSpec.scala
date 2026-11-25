@@ -1,0 +1,37 @@
+package unit.logging
+
+import auth.AuditLog
+import org.scalatestplus.play.PlaySpec
+import org.slf4j.LoggerFactory
+import scala.util.Try
+
+/** Unit tests of the logging setup:
+  *   - Log4J is the logging backend (not Logback)
+  *   - AuditLog.sanitize removes line breaks and limits the length, so request values cannot forge log lines
+  */
+class LoggingSetupSpec extends PlaySpec {
+
+  "The logging setup" must {
+    "use Log4J as the SLF4J backend" in {
+      LoggerFactory.getILoggerFactory.getClass.getName mustBe "org.apache.logging.slf4j.Log4jLoggerFactory"
+    }
+
+    "not have Logback on the classpath" in {
+      Try(Class.forName("ch.qos.logback.classic.Logger")).isFailure mustBe true
+    }
+  }
+
+  "AuditLog.sanitize" must {
+    "replace line breaks and tabs with an underscore" in {
+      AuditLog.sanitize("a\nb\r\tc") mustBe "a_b__c"
+    }
+
+    "keep a normal value unchanged" in {
+      AuditLog.sanitize("jbrown@ics185.edu") mustBe "jbrown@ics185.edu"
+    }
+
+    "keep at most 100 characters" in {
+      AuditLog.sanitize("x" * 500) must have length 100
+    }
+  }
+}

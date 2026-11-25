@@ -1,5 +1,6 @@
 package unit.controllers
 
+import auth.{CustomerAction, CustomerPrincipal, SessionStore, Sessions}
 import controllers.MovieController
 import models._
 import models.generated.tables.pojos.Genres
@@ -7,8 +8,9 @@ import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.BeforeAndAfterAll
 import org.scalatestplus.play.PlaySpec
+import play.api.Configuration
 import play.api.libs.json._
-import play.api.mvc.Result
+import play.api.mvc.{BodyParsers, Cookie, Result}
 import play.api.test.Helpers._
 import play.api.test.FakeRequest
 import scala.concurrent.Future
@@ -31,11 +33,29 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
 
   private val genres = List(new Genres(5, "Biography"), new Genres(6, "Comedy"))
 
+  // Every Movies endpoint needs a customer session, so the requests below send the cookie of a live one
+  private val components = stubControllerComponents()
+
+  private val config = Configuration.from(
+    Map("app.session.idleTimeout" -> "30 minutes", "app.session.cookieSecure" -> false)
+  )
+
+  private val store = new SessionStore(config)
+
+  private val customerAction =
+    new CustomerAction(new Sessions(store, config), new BodyParsers.Default(components.parsers))(
+      components.executionContext
+    )
+
+  private val sessionCookie =
+    Cookie(Sessions.CustomerCookie, store.create(CustomerPrincipal(490001, "jbrown@ics185.edu")))
+
   /** The controller with fake models; `movies` is the whole content of the fake database. */
   private class Fixture(movies: List[MovieDetail] = allMovies) {
     val movieModel = new FakeMovieModel(movies)
     val controller = new MovieController(
-      stubControllerComponents(),
+      components,
+      customerAction,
       new FakeGenreModel(genres),
       movieModel,
       new FakeStarModel(List(MovieTestData.marlonBrando))
@@ -43,7 +63,7 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
   }
 
   private def get(action: play.api.mvc.Action[play.api.mvc.AnyContent], query: String = ""): Future[Result] =
-    action(FakeRequest(GET, s"/x$query"))
+    action(FakeRequest(GET, s"/x$query").withCookies(sessionCookie))
 
   private def movieJson(m: MovieDetail): JsObject = Json.obj(
     "id"       -> m.id,
@@ -208,7 +228,9 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
 
   "search (POST /api/v1/movie/search)" must {
     def post(f: Fixture, search: JsObject): Future[Result] =
-      f.controller.search()(FakeRequest(POST, "/x").withJsonBody(Json.obj("search" -> search)))
+      f.controller.search()(
+        FakeRequest(POST, "/x").withJsonBody(Json.obj("search" -> search)).withCookies(sessionCookie)
+      )
 
     "answer with the movies matching the criteria, pass the criteria on, and use the defaults for what is left out" in {
       withClue("all criteria: ") {
@@ -253,6 +275,42 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
         (json \ "totalCount").as[Int] mustBe allMovies.size
         ids(json).size mustBe 12
       }
+    }
+  }
+  "Every Movies action" must {
+    "answer 401 'Not authenticated' without a customer session, and never ask the model" in {
+      val f            = new Fixture()
+      val c            = f.controller
+      val unauthorized = Json.obj("error" -> "Not authenticated")
+      val gets = Seq(
+        "movieDetail"    -> c.movieDetail("tt0416320"),
+        "getGenres"      -> c.getGenres(),
+        "moviesByGenre"  -> c.moviesByGenre("5"),
+        "moviesByTitle"  -> c.moviesByTitle("A"),
+        "starDetail"     -> c.starDetail("nm0000008"),
+        "fullTextSearch" -> c.fullTextSearch(),
+        "autocomplete"   -> c.autocomplete()
+      )
+      gets.foreach { case (name, action) =>
+        withClue(s"$name: ") {
+          val result = action(FakeRequest(GET, "/x?q=match"))
+          status(result) mustBe UNAUTHORIZED
+          contentAsJson(result) mustBe unauthorized
+        }
+      }
+      withClue("search: ") {
+        val body   = Json.obj("search" -> Json.obj("title" -> "Match"))
+        val result = c.search()(FakeRequest(POST, "/x").withJsonBody(body))
+        status(result) mustBe UNAUTHORIZED
+        contentAsJson(result) mustBe unauthorized
+      }
+      f.movieModel.calls mustBe empty
+    }
+
+    "answer 401 for a session id that does not exist" in {
+      val forged = Cookie(Sessions.CustomerCookie, "forged-session-id")
+      val result = new Fixture().controller.getGenres()(FakeRequest(GET, "/x").withCookies(forged))
+      status(result) mustBe UNAUTHORIZED
     }
   }
 }

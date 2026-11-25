@@ -21,8 +21,9 @@ target/
 # Operating system files
 .DS_Store
 
-# Logs
+# Logs (Log4J writes backend/logs/)
 *.log
+logs/
 
 # Environment files
 *.env

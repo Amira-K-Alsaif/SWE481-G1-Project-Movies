@@ -22,18 +22,28 @@ class Sessions @Inject() (store: SessionStore, config: Configuration) {
   /** Starts a new customer session and adds its cookie to `result`. Any customer session sent with the request ends
     * first, so a login always gets a new id.
     */
-  def startCustomer(user: User)(result: Result)(implicit request: RequestHeader): Result =
+  def startCustomer(user: User)(result: Result)(implicit request: RequestHeader): Result = {
+    AuditLog.loginSucceeded("customer", user.id.toString)
     start(Sessions.CustomerCookie, CustomerPrincipal(user.id, user.email), result)
+  }
 
   /** Starts a new employee session and adds its cookie to `result`. */
-  def startEmployee(email: String)(result: Result)(implicit request: RequestHeader): Result =
+  def startEmployee(email: String)(result: Result)(implicit request: RequestHeader): Result = {
+    AuditLog.loginSucceeded("employee", email)
     start(Sessions.EmployeeCookie, EmployeePrincipal(email), result)
+  }
 
   /** Ends the customer session of the request (if any) and expires its cookie. */
-  def endCustomer(result: Result)(implicit request: RequestHeader): Result = end(Sessions.CustomerCookie, result)
+  def endCustomer(result: Result)(implicit request: RequestHeader): Result = {
+    customer(request).foreach(c => AuditLog.logout("customer", c.id.toString))
+    end(Sessions.CustomerCookie, result)
+  }
 
   /** Ends the employee session of the request (if any) and expires its cookie. */
-  def endEmployee(result: Result)(implicit request: RequestHeader): Result = end(Sessions.EmployeeCookie, result)
+  def endEmployee(result: Result)(implicit request: RequestHeader): Result = {
+    employee(request).foreach(e => AuditLog.logout("employee", e.email))
+    end(Sessions.EmployeeCookie, result)
+  }
 
   /** The customer of a live customer session, or None. */
   def customer(request: RequestHeader): Option[CustomerPrincipal] =

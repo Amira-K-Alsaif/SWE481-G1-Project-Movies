@@ -164,4 +164,25 @@ class MovieApiIntegrationSpec extends PlaySpec with GuiceOneAppPerSuite {
       }
     }
   }
+  "Every Movies endpoint" must {
+    "answer 401 'Not authenticated' without a customer session" in {
+      val unauthorized = Json.obj("error" -> "Not authenticated")
+      Seq(
+        "/api/v1/movie/genres",
+        "/api/v1/movie/movie/tt0416320",
+        "/api/v1/movie/genre/1",
+        "/api/v1/movie/title/A",
+        "/api/v1/movie/star/nm0000008",
+        "/api/v1/movie/fulltext?q=match",
+        "/api/v1/movie/autocomplete?q=mat"
+      ).foreach { url =>
+        expectJson(api.getWithoutSession(url), UNAUTHORIZED, s"GET $url without a session") mustBe unauthorized
+      }
+      expectJson(
+        api.searchWithoutSession(Json.obj("title" -> "Match")),
+        UNAUTHORIZED,
+        "POST /api/v1/movie/search without a session"
+      ) mustBe unauthorized
+    }
+  }
 }

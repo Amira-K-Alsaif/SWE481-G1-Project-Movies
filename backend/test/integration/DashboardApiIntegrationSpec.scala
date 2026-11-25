@@ -213,7 +213,7 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with U
       val result = b.requestJson(POST, dashMovie, movie("P3T Movie Visible", "P3T Visible Star", "Drama"))
       Answer.status(result) mustBe OK
       val id     = (Answer.json(result) \ "id").as[String]
-      val detail = b.request(GET, s"/api/v1/movie/movie/$id")
+      val detail = b.send(FakeRequest(GET, s"/api/v1/movie/movie/$id").withCookies(ApiClient.customerCookie(app)))
       withClue(s"the movie added from the dashboard must be found, got ${Answer.describe(detail)}: ") {
         Answer.status(detail) mustBe OK
         (Answer.json(detail) \ "title").as[String] mustBe "P3T Movie Visible"
