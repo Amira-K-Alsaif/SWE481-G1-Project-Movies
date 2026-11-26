@@ -43,7 +43,7 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with U
 
   /** Runs `test` with a client, then deletes the rows the test wrote. */
   private def withCleanup[T](test: JsonClient => T): T =
-    try test(new JsonClient(app))
+    try test(JsonClient.asEmployee(app))
     finally cleanup()
 
   private def count(sql: String, params: String*): Int = DashboardDb.queryInt(connection, sql, params: _*)
@@ -82,6 +82,17 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with U
         b.requestJson(POST, dashLogin, credentials("x'; DROP TABLE employees; --", "x"))
       ) mustBe UNAUTHORIZED
       count("SELECT COUNT(*) FROM employees") mustBe 1
+    }
+  }
+
+  "GET /api/v1/dashboard/authenticate with the real database" must {
+    "answer 200 with the employee of the session and refuse a request with no session" in {
+      val b = JsonClient.asEmployee(app)
+      import b.mat
+      val employee = b.request(GET, dashAuth)
+      Answer.status(employee) mustBe OK
+      Answer.json(employee) mustBe Json.obj("email" -> "classta@email.edu", "fullname" -> "TA CS122B")
+      Answer.status(new JsonClient(app).request(GET, dashAuth)) mustBe UNAUTHORIZED
     }
   }
 

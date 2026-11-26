@@ -11,7 +11,7 @@ import play.api.Application
 import play.api.libs.json.{JsObject, Json}
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
-import support.TestApp
+import support.{TestApp, TestSession}
 
 /** Integration test of POST /api/v1/cart/checkout over HTTP with the real PostgreSQL database (Phase 3).
   *
@@ -70,12 +70,19 @@ class CartCheckoutRealDatabaseSpec extends PlaySpec with GuiceOneAppPerTest with
     } finally statement.close()
   }
 
+  /** Checkout as customer 490001 (James Brown), the owner of the credit card 490001. */
+  private def checkout(body: JsObject) =
+    route(
+      app,
+      FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(body).withCookies(TestSession.customer(app, id = 490001))
+    ).get
+
   "POST /api/v1/cart/checkout with the real database" should {
     "return 200 and record one sale per movie when the card exists" in {
       val lastId = lastSaleId()
       val before = salesOf(490001)
       try {
-        val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(payment)).get
+        val result = checkout(payment)
         status(result) mustBe OK
         contentAsString(result) must include("Checkout successful")
         salesOf(490001) mustBe before + 2
@@ -87,7 +94,7 @@ class CartCheckoutRealDatabaseSpec extends PlaySpec with GuiceOneAppPerTest with
       val before = salesOf(490001)
       try {
         val wrong  = payment ++ Json.obj("cardNumber" -> "0000000000000000")
-        val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(wrong)).get
+        val result = checkout(wrong)
         status(result) mustBe BAD_REQUEST
         (contentAsJson(result) \ "error").as[String] mustBe "Invalid payment information"
         salesOf(490001) mustBe before

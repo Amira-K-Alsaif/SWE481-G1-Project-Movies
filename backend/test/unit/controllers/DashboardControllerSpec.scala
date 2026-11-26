@@ -1,9 +1,10 @@
 package unit.controllers
 
+import auth.Sessions
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.Files.TemporaryFile
 import play.api.libs.json._
-import play.api.mvc.MultipartFormData
+import play.api.mvc.{Cookie, MultipartFormData, Result}
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import support._
@@ -18,6 +19,8 @@ import support._
   *   - movie: 200 with the new id, 400 "All fields are required", 400 "Invalid year" or 409 "Movie already exists"
   *   - import: 200 with the import summary, 400 "Please upload all three files: mains, actors, casts" or 400 "Invalid
   *     XML file"
+  *   - star, metadata, movie and import need an employee session: 401 "Not authenticated" without a session and 403
+  *     "Forbidden" with only a customer session
   */
 class DashboardControllerSpec extends PlaySpec with UserDashboardSteps {
 
@@ -92,8 +95,146 @@ class DashboardControllerSpec extends PlaySpec with UserDashboardSteps {
     }
   }
 
+  /** The employee session cookie set by a result. */
+  private def employeeSessionOf(result: Result): Cookie =
+    withClue("the login must set the employee session cookie: ") {
+      result.newCookies.find(_.name == Sessions.EmployeeCookie).getOrElse(fail("no employee session cookie was set"))
+    }
+
+  /** The answer of POST star with the given cookies. */
+  private def addStarWith(f: UserDashboardFixture, cookies: Cookie*): Result = {
+    val request = FakeRequest(POST, dashStar).withJsonBody(Json.obj("name" -> "Session Star")).withCookies(cookies: _*)
+    f.client().send(request)
+  }
+
+  "The employee session" must {
+    "start with a successful login: a random HttpOnly cookie that opens the protected endpoints" in withApp { f =>
+      val cookie = employeeSessionOf(loginAsEmployee(f.client()))
+      withClue("the cookie must be HttpOnly and hold only an opaque id, not the email: ") {
+        cookie.httpOnly mustBe true
+        cookie.value must not include Accounts.employee.email
+      }
+      Answer.status(addStarWith(f, cookie)) mustBe OK
+    }
+
+    "not start with a refused login: no cookie is set" in withApp { f =>
+      val result = f.client().requestJson(POST, dashLogin, credentials(Accounts.employee.email, "wrong"))
+      result.newCookies.map(_.name) must not contain Sessions.EmployeeCookie
+    }
+
+    "end with the logout: the same cookie is refused afterwards" in withApp { f =>
+      val client = f.client()
+      val cookie = employeeSessionOf(loginAsEmployee(client))
+      Answer.status(addStarWith(f, cookie)) mustBe OK
+      val result = client.send(FakeRequest(POST, dashLogout).withCookies(cookie))
+      Answer.status(result) mustBe OK
+      Answer.status(addStarWith(f, cookie)) mustBe UNAUTHORIZED
+    }
+
+    "keep the customer session of the same browser when the employee logs out" in withApp { f =>
+      val client   = f.client()
+      val customer = TestSession.customer(f.app)
+      val employee = employeeSessionOf(loginAsEmployee(client))
+      client.send(FakeRequest(POST, dashLogout).withCookies(employee, customer))
+      Answer.status(client.send(FakeRequest(GET, "/api/v1/user/authenticate").withCookies(customer))) mustBe OK
+    }
+
+    "not be opened by a customer's login: the customer session alone gets 403" in withApp { f =>
+      val client = f.client()
+      val cookie = loginAsCustomer(client).newCookies.find(_.name == Sessions.CustomerCookie).get
+      Answer.status(addStarWith(f, cookie)) mustBe FORBIDDEN
+    }
+  }
+
+  /** Each protected endpoint with a request that is valid, so only the session decides the answer. Every call sends the
+    * given cookies.
+    */
+  private def protectedCalls(f: UserDashboardFixture): Seq[(String, Seq[Cookie] => Result)] = {
+    val client = f.client()
+    Seq(
+      "GET authenticate" -> ((cookies: Seq[Cookie]) =>
+        client.send(FakeRequest(GET, dashAuth).withCookies(cookies: _*))
+      ),
+      "POST star" -> ((cookies: Seq[Cookie]) =>
+        client.send(
+          FakeRequest(POST, dashStar).withJsonBody(Json.obj("name" -> "Session Star")).withCookies(cookies: _*)
+        )
+      ),
+      "GET metadata" -> ((cookies: Seq[Cookie]) =>
+        client.send(FakeRequest(GET, dashMetadata).withCookies(cookies: _*))
+      ),
+      "POST movie" -> ((cookies: Seq[Cookie]) =>
+        client.send(FakeRequest(POST, dashMovie).withJsonBody(inception).withCookies(cookies: _*))
+      ),
+      "POST import" -> ((cookies: Seq[Cookie]) =>
+        client.send(
+          FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validForm).withCookies(cookies: _*)
+        )
+      )
+    )
+  }
+
+  /** Checks that every protected endpoint refuses the request with `status` and `error`, and never reaches a model. */
+  private def mustRefuseAll(f: UserDashboardFixture, cookies: Seq[Cookie], status: Int, error: String): Unit = {
+    import f.mat
+    eachCase(protectedCalls(f): _*) { call =>
+      val result = call(cookies)
+      withClue(s"expected $status, got ${Answer.describe(result)}: ") {
+        Answer.status(result) mustBe status
+        Answer.json(result) mustBe Json.obj("error" -> error)
+      }
+    }
+    f.employees.dataCalls mustBe empty
+    f.imports.calls mustBe empty
+  }
+
+  "GET /api/v1/dashboard/authenticate" must {
+    "answer 200 with the email and full name of the employee of the session" in withApp { f =>
+      import f.mat
+      val result = f.client().send(FakeRequest(GET, dashAuth).withCookies(TestSession.employee(f.app)))
+      Answer.status(result) mustBe OK
+      Answer.json(result) mustBe employeeJson
+    }
+
+    "answer 200 with the session of a login, and 401 after the logout" in withApp { f =>
+      val client = f.client()
+      val cookie = employeeSessionOf(loginAsEmployee(client))
+      Answer.status(client.send(FakeRequest(GET, dashAuth).withCookies(cookie))) mustBe OK
+      client.send(FakeRequest(POST, dashLogout).withCookies(cookie))
+      Answer.status(client.send(FakeRequest(GET, dashAuth).withCookies(cookie))) mustBe UNAUTHORIZED
+    }
+
+    "answer 401 when the employee of the session is not in the database any more" in withApp { f =>
+      val gone = TestSession.employee(f.app, "gone@email.edu")
+      Answer.status(f.client().send(FakeRequest(GET, dashAuth).withCookies(gone))) mustBe UNAUTHORIZED
+    }
+  }
+
+  "The protected dashboard endpoints (authenticate, star, metadata, movie, import)" must {
+    "answer 401 { error: 'Not authenticated' } without a cookie" in withApp { f =>
+      mustRefuseAll(f, Nil, UNAUTHORIZED, "Not authenticated")
+    }
+
+    "answer 401 { error: 'Not authenticated' } for a forged employee session id" in withApp { f =>
+      mustRefuseAll(f, Seq(Cookie(Sessions.EmployeeCookie, "forged-session-id")), UNAUTHORIZED, "Not authenticated")
+    }
+
+    "answer 403 { error: 'Forbidden' } with only a customer session" in withApp { f =>
+      mustRefuseAll(f, Seq(TestSession.customer(f.app)), FORBIDDEN, "Forbidden")
+    }
+
+    "answer 200 with an employee session" in withApp { f =>
+      import f.mat
+      val employee = Seq(TestSession.employee(f.app))
+      eachCase(protectedCalls(f): _*) { call =>
+        val result = call(employee)
+        withClue(s"expected 200, got ${Answer.describe(result)}: ")(Answer.status(result) mustBe OK)
+      }
+    }
+  }
+
   private def withClient[T](test: (UserDashboardFixture, JsonClient) => T): T =
-    UserDashboardFixture.run(new UserDashboardFixture())(f => test(f, f.client()))
+    UserDashboardFixture.run(new UserDashboardFixture())(f => test(f, f.employeeClient()))
 
   private def mustBeNameRequired(f: UserDashboardFixture, body: JsValue, client: JsonClient): Unit = {
     import f.mat
@@ -195,7 +336,7 @@ class DashboardControllerSpec extends PlaySpec with UserDashboardSteps {
     "answer 200 with every table and its columns and types, grouped by table" in
       UserDashboardFixture.run(new UserDashboardFixture()) { f =>
         import f.mat
-        val result = f.client().request(GET, dashMetadata)
+        val result = f.employeeClient().request(GET, dashMetadata)
         withClue(s"expected 200 with the metadata, got ${Answer.describe(result)}: ") {
           Answer.status(result) mustBe OK
         }
@@ -223,7 +364,7 @@ class DashboardControllerSpec extends PlaySpec with UserDashboardSteps {
     "answer 200 with an empty list when the database has no tables" in
       UserDashboardFixture.run(new UserDashboardFixture(employees = new FakeEmployeeModel(metadata = Nil))) { f =>
         import f.mat
-        val result = f.client().request(GET, dashMetadata)
+        val result = f.employeeClient().request(GET, dashMetadata)
         Answer.status(result) mustBe OK
         Answer.json(result) mustBe Json.arr()
       }

@@ -12,7 +12,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.Future
-import support.TestApp
+import support.{TestApp, TestSession}
 
 /** Checkout in detail. The CartModel is stubbed to accept one card only. A valid payment must record the sale; empty
   * payment fields, and a first name or last name that is missing or empty, must get 400 and record nothing. They fail
@@ -50,8 +50,14 @@ class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
     "items"      -> Json.arr("tt1375666", "tt0468569")
   )
 
+  /** Checkout as customer 1, the customer the stubbed card belongs to. The customer is the one of the session, not the
+    * "customerId" of the body.
+    */
   private def checkout(body: JsObject): Future[Result] =
-    route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(body)).get
+    route(
+      app,
+      FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(body).withCookies(TestSession.customer(app, id = 1))
+    ).get
 
   private def mustBeInvalidPayment(result: Future[Result]): Unit = {
     status(result) mustBe BAD_REQUEST
@@ -61,6 +67,18 @@ class CartCheckoutSpec extends PlaySpec with GuiceOneAppPerTest {
   }
 
   "POST /api/v1/cart/checkout" should {
+    "use the customer of the session and ignore the customerId of the body" in {
+      recorded.clear()
+      status(checkout(payment ++ Json.obj("customerId" -> 2))) mustBe OK
+      recorded.toList mustBe List((1, List("tt1375666", "tt0468569")))
+
+      withClue("no customerId in the body: ") {
+        recorded.clear()
+        status(checkout(payment - "customerId")) mustBe OK
+        recorded.toList mustBe List((1, List("tt1375666", "tt0468569")))
+      }
+    }
+
     "record the sale for a valid payment and return 400 'Invalid payment information' for empty payment fields" in {
       withClue("valid payment: ") {
         recorded.clear()

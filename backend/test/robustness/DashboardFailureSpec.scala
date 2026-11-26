@@ -46,11 +46,12 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with UserDash
     "genreName" -> "P3R Genre"
   )
 
-  /** The star, metadata, movie and import endpoints, each with a valid request. */
+  /** The authenticate, star, metadata, movie and import endpoints, each with a valid request. */
   private val endpointCalls: Seq[(String, JsonClient => Result)] = Seq(
-    "POST /api/v1/dashboard/star"    -> (_.requestJson(POST, dashStar, star)),
-    "GET /api/v1/dashboard/metadata" -> (_.request(GET, dashMetadata)),
-    "POST /api/v1/dashboard/movie"   -> (_.requestJson(POST, dashMovie, movie)),
+    "GET /api/v1/dashboard/authenticate" -> (_.request(GET, dashAuth)),
+    "POST /api/v1/dashboard/star"        -> (_.requestJson(POST, dashStar, star)),
+    "GET /api/v1/dashboard/metadata"     -> (_.request(GET, dashMetadata)),
+    "POST /api/v1/dashboard/movie"       -> (_.requestJson(POST, dashMovie, movie)),
     "POST /api/v1/dashboard/import" -> (c =>
       c.send(FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validFormWithPrefix("P3R")))
     )
@@ -70,10 +71,10 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with UserDash
     }
   }
 
-  "POST star, GET metadata, POST movie, POST import when the database is down" must {
+  "GET authenticate, POST star, GET metadata, POST movie, POST import when the database is down" must {
     "each answer 500 with a JSON error and no internal details" in run(TestApp.build(TestApp.failingDsl)) { (app, m) =>
       implicit val mat: Materializer = m
-      val client                     = new JsonClient(app)
+      val client                     = JsonClient.asEmployee(app)
       endpointCalls.foreach { case (name, call) =>
         withClue(s"$name: ") {
           mustBeControlledError(call(client))
@@ -88,7 +89,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with UserDash
       run(TestApp.build(dsl)) { (app, m) =>
         implicit val mat: Materializer = m
         try {
-          mustBeControlledError(new JsonClient(app).requestJson(POST, dashMovie, movie))
+          mustBeControlledError(JsonClient.asEmployee(app).requestJson(POST, dashMovie, movie))
           withClue("the simulated failure must have happened (INSERT into stars_in_movies or a call to add_movie): ") {
             triggered.get must be >= 1
           }
@@ -106,9 +107,11 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with UserDash
       run(TestApp.build(dsl)) { (app, m) =>
         implicit val mat: Materializer = m
         try {
-          val result = new JsonClient(app).send(
-            FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validFormWithPrefix("P3R"))
-          )
+          val result = JsonClient
+            .asEmployee(app)
+            .send(
+              FakeRequest(POST, dashImport).withMultipartFormDataBody(XmlFixtures.validFormWithPrefix("P3R"))
+            )
           mustBeControlledError(result)
           withClue("the simulated failure must have happened (casts are linked in stars_in_movies): ") {
             triggered.get must be >= 1
@@ -123,7 +126,7 @@ class DashboardFailureSpec extends PlaySpec with BeforeAndAfterAll with UserDash
 
   "Dashboard endpoints with a broken request" must {
     def withClient[T](test: (UserDashboardFixture, JsonClient) => T): T =
-      UserDashboardFixture.run(new UserDashboardFixture())(f => test(f, f.client()))
+      UserDashboardFixture.run(new UserDashboardFixture())(f => test(f, f.employeeClient()))
 
     "answer 400 for malformed JSON on POST star and POST movie, without internal details" in withClient { (f, c) =>
       import f.mat

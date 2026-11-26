@@ -94,7 +94,7 @@ class UserDashboardStressSpec extends PlaySpec with BeforeAndAfterAll with UserD
     }
   }
 
-  private def client: JsonClient = new JsonClient(app)
+  private def client: JsonClient = JsonClient.asEmployee(app)
 
   /** Logs `n` different customers in at the same time. */
   private def customerLogins(n: Int): Future[Seq[Timed]] =

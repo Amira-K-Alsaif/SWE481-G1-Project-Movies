@@ -28,6 +28,16 @@ class EmployeeModel @Inject() (dsl: DSLContext) {
       .toScala
       .map(r => Employee(r.get(EMPLOYEES.EMAIL), Option(r.get(EMPLOYEES.FULLNAME)).getOrElse("")))
 
+  /** Looks up an employee by email (for the employee of a live session), returning None if there is none. */
+  def findByEmail(email: String): Option[Employee] =
+    dsl
+      .select(EMPLOYEES.EMAIL, EMPLOYEES.FULLNAME)
+      .from(EMPLOYEES)
+      .where(EMPLOYEES.EMAIL.eq(email))
+      .fetchOptional()
+      .toScala
+      .map(r => Employee(r.get(EMPLOYEES.EMAIL), Option(r.get(EMPLOYEES.FULLNAME)).getOrElse("")))
+
   /** Inserts a new star with a generated ID, optionally including a birth year, and returns the new star's ID. */
   def insertStar(name: String, birthYear: Option[Int]): String =
     dsl.transactionResult { (_: Configuration) =>

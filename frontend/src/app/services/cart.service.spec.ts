@@ -51,7 +51,6 @@ describe("CartService", () => {
 
   it("checkout sends POST /api/v1/cart/checkout with the payment information", () => {
     const payment = {
-      customerId: 1,
       firstName: "John",
       lastName: "Doe",
       cardNumber: "4111111111111111",
