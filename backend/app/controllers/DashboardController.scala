@@ -11,6 +11,7 @@ import org.xml.sax.helpers.DefaultHandler
 import play.api.Logger
 import play.api.mvc._
 import play.api.libs.json._
+import auth.{AuditLog, AuthActions, EmployeeAction, Sessions}
 import models.{EmployeeModel, MovieAlreadyExistsException, XmlImportModel}
 import scala.collection.mutable
 import scala.util.Try
@@ -22,7 +23,9 @@ class DashboardController @Inject() (
   val controllerComponents: ControllerComponents,
   employeeModel: EmployeeModel,
   xmlImportModel: XmlImportModel,
-  dsl: DSLContext
+  dsl: DSLContext,
+  sessions: Sessions,
+  employeeAction: EmployeeAction
 ) extends BaseController {
 
   /** Employee login
@@ -30,6 +33,8 @@ class DashboardController @Inject() (
     * Logic:
     *   - Accepts email and password
     *   - Validates credentials against the database
+    *   - On success starts an employee session (cookie `fabflix_employee_sid`); a refused login is written to the audit
+    *     log and sets no cookie
     *
     * @request
     *   POST /api/v1/dashboard/login
@@ -46,9 +51,14 @@ class DashboardController @Inject() (
         case (Some(email), Some(password)) =>
           employeeModel
             .authenticate(email, password)
-            .map(e => Ok(Json.obj("email" -> e.email, "fullname" -> e.fullname)))
-            .getOrElse(invalidCredentials)
-        case _ => invalidCredentials
+            .map(e => sessions.startEmployee(e.email)(Ok(Json.obj("email" -> e.email, "fullname" -> e.fullname))))
+            .getOrElse {
+              AuditLog.loginFailed("employee", email)
+              invalidCredentials
+            }
+        case (email, _) =>
+          AuditLog.loginFailed("employee", email.getOrElse("-"))
+          invalidCredentials
       }
     }
   }
@@ -56,7 +66,8 @@ class DashboardController @Inject() (
   /** Employee logout
     *
     * Logic:
-    *   - Ends the current employee's authenticated state
+    *   - Ends the employee session of the request on the server and expires its cookie (still 200 with no session). A
+    *     customer session of the same browser is kept
     *
     * @request
     *   POST /api/v1/dashboard/logout
@@ -64,22 +75,28 @@ class DashboardController @Inject() (
     *   200 { "success": true }
     */
   def logout() = Action { implicit request =>
-    // No server session yet (Phase 6), so there is nothing to end here
-    Ok(Json.obj("success" -> true))
+    sessions.endEmployee(Ok(Json.obj("success" -> true)))
   }
 
   /** Authenticate employee session
     *
     * Logic:
-    *   - Checks whether the current request is authenticated as an employee
+    *   - Checks whether the current request has a live employee session (a customer session is not enough)
+    *   - Used by the frontend guard of the dashboard page
     *
     * @request
     *   GET /api/v1/dashboard/authenticate
     * @return
-    *   200 { "email": "employee@example.com", "fullname": "Jane Smith" } 401 { "error": "Not authenticated" }
+    *   200 { "email": "employee@example.com", "fullname": "Jane Smith" } 401 { "error": "Not authenticated" } 403 {
+    *   "error": "Forbidden" } (customer session only)
     */
-  def authenticate() = Action { implicit request =>
-    NotImplemented(Json.obj("message" -> "not implemented yet"))
+  def authenticate() = employeeAction { implicit request =>
+    safely("Employee authenticate") {
+      employeeModel
+        .findByEmail(request.employee.email)
+        .map(e => Ok(Json.obj("email" -> e.email, "fullname" -> e.fullname)))
+        .getOrElse(AuthActions.NotAuthenticated)
+    }
   }
 
   /** Insert a new star
@@ -94,9 +111,10 @@ class DashboardController @Inject() (
     *   { "name": "John Doe", "birthYear": 1990 }
     * @return
     *   200 { "success": true, "id": "nm1234567", "message": "Star 'John Doe' added successfully" } 400 { "error": "Star
-    *   name is required" }
+    *   name is required" } 401 { "error": "Not authenticated" } (no session) 403 { "error": "Forbidden" } (customer
+    *   session only)
     */
-  def insertStar() = Action { implicit request =>
+  def insertStar() = employeeAction { implicit request =>
     (textField("name").map(_.trim), optionalField("birthYear")) match {
       case (None, _)                                => badRequest("Star name is required")
       case (Some(name), _) if name.length > MaxName => badRequest("Star name is too long")
@@ -105,6 +123,7 @@ class DashboardController @Inject() (
       case (Some(name), birthYear) =>
         safely("Insert star") {
           val id = employeeModel.insertStar(name, birthYear.flatMap(wholeNumber(_, 1, currentYear)))
+          logger.info(s"Star added: id=$id employee=${AuditLog.sanitize(request.employee.email)}")
           Ok(Json.obj("success" -> true, "id" -> id, "message" -> s"Star '$name' added successfully"))
         }
     }
@@ -118,9 +137,10 @@ class DashboardController @Inject() (
     * @request
     *   GET /api/v1/dashboard/metadata
     * @return
-    *   200 [ { "table": "movies", "columns": [ { "name": "id", "type": "character varying" }, ... ] }, ... ]
+    *   200 [ { "table": "movies", "columns": [ { "name": "id", "type": "character varying" }, ... ] }, ... ] 401 / 403
+    *   without an employee session
     */
-  def getMetadata() = Action { implicit request =>
+  def getMetadata() = employeeAction { implicit request =>
     safely("Metadata") {
       val rows = employeeModel.getMetadata()
       // One entry per table, in the order the rows come in, with its columns in their order
@@ -149,9 +169,9 @@ class DashboardController @Inject() (
     *   "genreName": "Sci-Fi" }
     * @return
     *   200 { "success": true, "id": "tt1375666", "message": "Movie 'Inception' added successfully" } 400 { "error":
-    *   "All fields are required" }
+    *   "All fields are required" } 401 / 403 without an employee session
     */
-  def addMovie() = Action { implicit request =>
+  def addMovie() = employeeAction { implicit request =>
     val texts = Seq("title", "director", "starName", "genreName").map(field => textField(field).map(_.trim))
     (texts, optionalField("year")) match {
       case (Seq(Some(title), Some(director), Some(starName), Some(genreName)), Some(yearValue)) =>
@@ -168,9 +188,12 @@ class DashboardController @Inject() (
             safely("Add movie") {
               try {
                 val id = employeeModel.addMovie(title, year, director, starName, genreName)
+                logger.info(s"Movie added: id=$id employee=${AuditLog.sanitize(request.employee.email)}")
                 Ok(Json.obj("success" -> true, "id" -> id, "message" -> s"Movie '$title' added successfully"))
               } catch {
-                case _: MovieAlreadyExistsException => Conflict(Json.obj("error" -> "Movie already exists"))
+                case _: MovieAlreadyExistsException =>
+                  logger.warn("Movie not added, it already exists")
+                  Conflict(Json.obj("error" -> "Movie already exists"))
               }
             }
         }
@@ -226,9 +249,9 @@ class DashboardController @Inject() (
     * @return
     *   200 { "success": true, "moviesInserted": 42, "moviesSkipped": 3, "genresInserted": 5, "starsInserted": 30,
     *   "starsSkipped": 2, "errorCount": 1, "errors": [ "..." ] } 400 { "error": "Please upload all three files: mains,
-    *   actors, casts" }
+    *   actors, casts" } 401 / 403 without an employee session
     */
-  def importXml() = Action(parse.multipartFormData) { implicit request =>
+  def importXml() = employeeAction(parse.multipartFormData) { implicit request =>
     def file(name: String): Option[Path] = request.body.file(name).map(_.ref.path)
 
     (file("mains"), file("actors"), file("casts")) match {
@@ -250,8 +273,10 @@ class DashboardController @Inject() (
                 )
                 .fetch()
               importFiles(mains, actors, casts)
-            }).map(summary => Ok(summary))
-              .getOrElse(InternalServerError(Json.obj("error" -> "The import failed, nothing was saved")))
+            }).map { summary =>
+              logger.info(s"XML import done: employee=${AuditLog.sanitize(request.employee.email)}")
+              Ok(summary)
+            }.getOrElse(InternalServerError(Json.obj("error" -> "The import failed, nothing was saved")))
           case _ => BadRequest(Json.obj("error" -> "Invalid XML file"))
         }
       case _ => BadRequest(Json.obj("error" -> "Please upload all three files: mains, actors, casts"))

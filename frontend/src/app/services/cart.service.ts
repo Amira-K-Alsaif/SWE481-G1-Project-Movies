@@ -33,9 +33,11 @@ export class CartService {
     return this.http.delete<{ message: string }>(`${this.baseUrl}/api/v1/cart`);
   }
 
-  /** Checks out the given movies using the given payment information. */
+  /**
+   * Checks out the given movies using the given payment information. The
+   * customer is the one of the session, so no customer id is sent.
+   */
   checkout(payment: {
-    customerId: number;
     firstName: string;
     lastName: string;
     cardNumber: string;

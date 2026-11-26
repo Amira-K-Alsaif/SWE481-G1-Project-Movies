@@ -4,7 +4,6 @@ import { FormsModule } from "@angular/forms";
 import { Router, RouterModule } from "@angular/router";
 import { CartService } from "../../services/cart.service";
 import { AuthService } from "../../services/auth.service";
-import { AuthUser } from "../../models/models";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
 import { BackButtonComponent } from "../../shared/back-button/back-button.component";
 
@@ -23,7 +22,6 @@ import { BackButtonComponent } from "../../shared/back-button/back-button.compon
 })
 export class CheckoutComponent implements OnInit {
   payment = {
-    customerId: 0,
     firstName: "",
     lastName: "",
     cardNumber: "",
@@ -54,18 +52,9 @@ export class CheckoutComponent implements OnInit {
     });
   }
 
-  /** The ID of the logged-in customer, which the login page keeps in `AuthService.currentUser`; 0 when there is none. */
-  private get customerId(): number {
-    return (
-      (this.authService as AuthService & { currentUser?: AuthUser }).currentUser
-        ?.id ?? 0
-    );
-  }
-
-  /** Submits the payment, then goes to the confirmation page; shows the backend's error if the payment is refused. */
+  /** Submits the payment (the backend takes the customer from the session), then goes to the confirmation page; shows the backend's error if the payment is refused. */
   onSubmit() {
     this.errorMessage = "";
-    this.payment.customerId = this.customerId;
     this.cartService.checkout(this.payment).subscribe({
       next: () => this.router.navigate(["/confirmation"]),
       error: (error) =>

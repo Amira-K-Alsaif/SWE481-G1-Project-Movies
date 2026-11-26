@@ -9,7 +9,7 @@ import play.api.Application
 import play.api.inject.bind
 import play.api.http.Writeable
 import play.api.libs.json.{JsValue, Json}
-import play.api.mvc.Result
+import play.api.mvc.{Cookie, Result}
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import scala.collection.mutable
@@ -62,12 +62,18 @@ class FakeEmployeeModel(
   val stars: mutable.LinkedHashMap[String, (String, Option[Int])]  = mutable.LinkedHashMap.empty
   val movies: mutable.LinkedHashMap[String, (String, Int, String)] = mutable.LinkedHashMap.empty
 
-  /** Methods that touch the data (everything except authenticate). */
-  def dataCalls: List[Call] = synchronized(calls.toList.filterNot(_.method == "authenticate"))
+  /** Methods that touch the data (everything except the lookups of an employee: authenticate and findByEmail). */
+  def dataCalls: List[Call] =
+    synchronized(calls.toList.filterNot(call => Set("authenticate", "findByEmail").contains(call.method)))
 
   override def authenticate(email: String, password: String): Option[Employee] = synchronized {
     calls += Call("authenticate", List(email, password))
     accounts.get((email, password))
+  }
+
+  override def findByEmail(email: String): Option[Employee] = synchronized {
+    calls += Call("findByEmail", List(email))
+    accounts.values.find(_.email == email)
   }
 
   override def insertStar(name: String, birthYear: Option[Int]): String = synchronized {
@@ -162,12 +168,15 @@ class FakeXmlImportModel(
   override def linkStarToMovie(starId: String, movieId: String): Unit = record("linkStarToMovie", starId, movieId)
 }
 
-/** Sends requests through the real router of a Play app and waits for the answer. */
-class JsonClient(app: Application) {
+/** Sends requests through the real router of a Play app and waits for the answer. The `cookies` (the session of a
+  * logged-in user, none by default) are added to every request.
+  */
+class JsonClient(app: Application, cookies: Seq[Cookie] = Nil) {
 
   implicit val mat: Materializer = app.materializer
 
-  def sendAsync[T: Writeable](request: FakeRequest[T]): Future[Result] = route(app, request).get
+  def sendAsync[T: Writeable](request: FakeRequest[T]): Future[Result] =
+    route(app, if (cookies.isEmpty) request else request.withCookies(request.cookies.toSeq ++ cookies: _*)).get
 
   def send[T: Writeable](request: FakeRequest[T]): Result = Await.result(sendAsync(request), 30.seconds)
 
@@ -175,6 +184,15 @@ class JsonClient(app: Application) {
 
   def requestJson(method: String, url: String, body: JsValue): Result =
     send(FakeRequest(method, url).withJsonBody(body))
+}
+
+object JsonClient {
+
+  /** A client that has a live employee session: the protected Dashboard endpoints accept its requests. */
+  def asEmployee(app: Application): JsonClient = new JsonClient(app, Seq(TestSession.employee(app)))
+
+  /** A client that has a live customer session. */
+  def asCustomer(app: Application): JsonClient = new JsonClient(app, Seq(TestSession.customer(app)))
 }
 
 /** Reads the status and body of a Result that is already complete. */
@@ -210,6 +228,12 @@ class UserDashboardFixture(
 
   def client(): JsonClient = new JsonClient(app)
 
+  /** A client with an employee session, for the endpoints that need one. */
+  def employeeClient(): JsonClient = JsonClient.asEmployee(app)
+
+  /** A client with a customer session. */
+  def customerClient(): JsonClient = JsonClient.asCustomer(app)
+
   def stop(): Unit = Await.result(app.stop(), 30.seconds)
 }
 
@@ -234,6 +258,7 @@ trait UserDashboardSteps extends Matchers with Inspectors {
   val userLogout   = "/api/v1/user/logout"
   val dashLogin    = "/api/v1/dashboard/login"
   val dashLogout   = "/api/v1/dashboard/logout"
+  val dashAuth     = "/api/v1/dashboard/authenticate"
   val dashStar     = "/api/v1/dashboard/star"
   val dashMetadata = "/api/v1/dashboard/metadata"
   val dashMovie    = "/api/v1/dashboard/movie"

@@ -10,6 +10,7 @@ import { ConfirmationComponent } from "./pages/confirmation/confirmation.compone
 import { DashboardLoginComponent } from "./pages/dashboard-login/dashboard-login.component";
 import { DashboardComponent } from "./pages/dashboard/dashboard.component";
 import { authGuard, guestGuard } from "./guards/auth.guard";
+import { employeeGuard } from "./guards/employee.guard";
 
 export const routes: Routes = [
   { path: "", component: LoginComponent, canActivate: [guestGuard] },
@@ -36,6 +37,7 @@ export const routes: Routes = [
   {
     path: "dashboard",
     component: DashboardComponent,
+    canActivate: [employeeGuard],
   },
   { path: "**", redirectTo: "" }, // 404 redirect to home
 ];

@@ -9,7 +9,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
-import support.TestApp
+import support.{TestApp, TestSession}
 
 /** Robustness: the database is mocked to throw SQLException while customers check out. */
 class CartDatabaseDownSpec extends PlaySpec with GuiceOneAppPerTest {
@@ -26,16 +26,22 @@ class CartDatabaseDownSpec extends PlaySpec with GuiceOneAppPerTest {
     "items"      -> Json.arr("tt1375666")
   )
 
+  private def checkout() =
+    route(
+      app,
+      FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(body).withCookies(TestSession.customer(app, id = 1))
+    ).get
+
   "Checkout while the database is down" should {
     "answer with 500 Internal Server Error and not with a success" in {
-      val result = route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(body)).get
+      val result = checkout()
       status(result) mustBe INTERNAL_SERVER_ERROR
     }
 
     "answer 50 checkouts at the same time with 500" in {
       implicit val ec = app.actorSystem.dispatcher
-      val calls    = (1 to 50).map(_ => route(app, FakeRequest(POST, "/api/v1/cart/checkout").withJsonBody(body)).get)
-      val statuses = Await.result(Future.sequence(calls.map(_.map(_.header.status))), 60.seconds)
+      val calls       = (1 to 50).map(_ => checkout())
+      val statuses    = Await.result(Future.sequence(calls.map(_.map(_.header.status))), 60.seconds)
       statuses.count(_ == INTERNAL_SERVER_ERROR) mustBe 50
     }
   }

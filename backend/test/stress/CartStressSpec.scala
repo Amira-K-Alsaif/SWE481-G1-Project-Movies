@@ -14,7 +14,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
-import support.TestApp
+import support.{ApiClient, TestApp}
 
 /** Stress: many Cart requests at the same time, and several Cart features running together, on the real PostgreSQL
   * database.
@@ -41,16 +41,19 @@ class CartStressSpec extends PlaySpec with GuiceOneAppPerTest with BeforeAndAfte
     Await.result(Future.sequence(calls.map(_.map(_.header.status))), 60.seconds)
   }
 
-  private def view() = route(app, FakeRequest(GET, "/api/v1/cart")).get
+  /** Every request is from customer 490001 (a new session each time), so all of them use the same cart. */
+  private def cookie = ApiClient.customerCookie(app)
+
+  private def view() = route(app, FakeRequest(GET, "/api/v1/cart").withCookies(cookie)).get
 
   private def add(i: Int) = route(
     app,
-    FakeRequest(POST, "/api/v1/cart").withJsonBody(Json.obj("movieId" -> s"tt$i"))
+    FakeRequest(POST, "/api/v1/cart").withJsonBody(Json.obj("movieId" -> s"tt$i")).withCookies(cookie)
   ).get
 
-  private def remove(i: Int) = route(app, FakeRequest(DELETE, s"/api/v1/cart/tt$i")).get
+  private def remove(i: Int) = route(app, FakeRequest(DELETE, s"/api/v1/cart/tt$i").withCookies(cookie)).get
 
-  private def clear() = route(app, FakeRequest(DELETE, "/api/v1/cart")).get
+  private def clear() = route(app, FakeRequest(DELETE, "/api/v1/cart").withCookies(cookie)).get
 
   "The Cart API under load" should {
     s"answer $n concurrent views of the cart with 200" in {

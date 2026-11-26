@@ -42,6 +42,10 @@ class UserDashboardModelsEmptyDatabaseSpec extends PlaySpec with UserDashboardSt
       ) { case (email, password) => model.authenticate(email, password) mustBe None }
     }
 
+    "find no employee by email" in {
+      new EmployeeModel(emptyDatabase).findByEmail(Accounts.employee.email) mustBe None
+    }
+
     "return no metadata rows" in {
       new EmployeeModel(emptyDatabase).getMetadata() mustBe empty
     }

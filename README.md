@@ -542,7 +542,7 @@ The Cart API is implemented in `CartController` and `CartModel`, and the pages `
 
 ### Where the cart is kept
 
-Sessions and cookies belong to Phase 6, so the movies of the cart are kept in the memory of the backend. This is temporary: **the cart is shared by all visitors and is lost when the backend restarts**. In Phase 6 it moves to the session of each customer.
+The movies of the cart are kept in the memory of the backend, one cart for each customer (see "Phase 6: Employee sessions and Cart access control"). **The carts are lost when the backend restarts.**
 
 ### Behavior of the endpoints
 
@@ -552,7 +552,7 @@ Sessions and cookies belong to Phase 6, so the movies of the cart are kept in th
 | `POST /api/v1/cart` | Adds `movieId` and answers `200`. A movie that is already in the cart is not added twice. A body without `movieId` answers `400`. |
 | `DELETE /api/v1/cart/:movieID` | Removes the movie and answers `200`. |
 | `DELETE /api/v1/cart` | Empties the cart and answers `200`. |
-| `POST /api/v1/cart/checkout` | Checks that the card (number, first name, last name, expiration) exists and belongs to `customerId`. Then it records one sale per movie with today's date, empties the cart and answers `200`. A missing or empty field, or a card that does not match, answers `400` with `Invalid payment information`. When the database fails it answers `500`. |
+| `POST /api/v1/cart/checkout` | Checks that the card (number, first name, last name, expiration) exists and belongs to the customer of the session (a `customerId` in the body is ignored). Then it records one sale per movie with today's date, empties the cart and answers `200`. A missing or empty field, or a card that does not match, answers `400` with `Invalid payment information`. When the database fails it answers `500`. |
 
 ### Pages
 
@@ -838,3 +838,67 @@ A password or a session id is never logged. Values that come from the request (t
 | `backend/test/unit/logging/LoggingSetupSpec.scala` | Log4J is the SLF4J backend and Logback is not on the classpath; `AuditLog.sanitize` removes line breaks and tabs and limits the length. |
 
 To see the log: start the backend (`sbt run` in `backend/`), log in and out, then open `backend/logs/fabflix.log`.
+
+## Phase 6: Employee sessions and Cart access control
+
+The employee login now starts a **server-side session** (the cookie `fabflix_employee_sid`, see "Customer sessions and access control" above), and the Dashboard and Cart endpoints that change data need a session. The JSON answers of login and logout did not change.
+
+### Dashboard
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/v1/dashboard/login` | As before, and on success also starts an employee session and sets `fabflix_employee_sid`. A refused login sets no cookie and is written to the audit log (`Login failed: role=employee user=...`, no password). |
+| `POST /api/v1/dashboard/logout` | Ends the employee session and expires the cookie. Still `200 { "success": true }` with no session. The customer session of the same browser is kept. |
+| `GET /authenticate`, `POST /star`, `GET /metadata`, `POST /movie`, `POST /import` | Wrapped with `EmployeeAction`. With no session, an unknown, forged or expired id they answer `401 { "error": "Not authenticated" }`. With only a customer session they answer `403 { "error": "Forbidden" }`. In both cases the request does not reach the models and is written to the audit log. With an employee session the answers are the same as before. |
+
+`GET /api/v1/dashboard/authenticate` answers `200 { "email", "fullname" }` for a live employee session (the full name comes from `EmployeeModel.findByEmail`), and `401` when the employee is no longer in the database. It is used by `employeeGuard`.
+
+`POST /import` reads the files before the session is checked (`employeeAction(parse.multipartFormData)`), so a refused upload is parsed first and answered `401` or `403` after that.
+
+### Cart
+
+Every Cart endpoint is wrapped with `CustomerAction`: without a customer session it answers `401 { "error": "Not authenticated" }` (an employee session is not enough).
+
+| Part | How it works |
+| ---- | ------------ |
+| One cart for each customer | `CartController` keeps a `ConcurrentHashMap` from the customer id of the session to the list of movie ids. What a customer adds, removes or clears never changes the cart of another customer. The cart belongs to the customer, not to the cookie, so it is still there after a new login. It is lost when the backend restarts. |
+| Checkout | The customer is `request.customerId` (the session), not a `customerId` sent in the body: the card is checked for that customer and the sales are recorded for that customer. A `customerId` in the body is ignored, so the frontend did not need a change. Only that customer's cart is emptied. |
+
+### Frontend
+
+- `employeeGuard` (`guards/employee.guard.ts`) is on the `dashboard` route. It asks `GET /api/v1/dashboard/authenticate` through `DashboardService.authenticate()`. With an employee session the page opens. On `401` (no session), `403` (only a customer session) or any other error it goes to `/dashboard/login`, so typing `/dashboard` in the address bar without an employee login is blocked.
+- The pages `dashboard-login` and `dashboard` did not change: the login and the other calls already send the cookie (`credentialsInterceptor`).
+- The checkout page no longer sends `customerId`: `payment` and `CartService.checkout` have no `customerId`, and the backend takes the customer from the session.
+
+### Logging
+
+The login, logout and refused-request lines are written by `auth.Sessions`, `auth.AuditLog` and `auth.AuthActions` (see "Logging (Log4J)"). The controllers of this part add these lines (no password, no card number, no free text from the request):
+
+| Event | Level | Where |
+| ----- | ----- | ----- |
+| Employee login failed | `WARN` | `DashboardController.login` (`audit`) |
+| Star added (`id`, `employee`) | `INFO` | `DashboardController.insertStar` |
+| Movie added (`id`, `employee`) | `INFO` | `DashboardController.addMovie` |
+| Movie not added because it already exists | `WARN` | `DashboardController.addMovie` |
+| XML import done (`employee`) | `INFO` | `DashboardController.importXml` |
+| Checkout done (`customer`, number of movies) | `INFO` | `CartController.checkout` |
+| Checkout refused, invalid payment information (`customer`) | `WARN` | `CartController.checkout` |
+
+### Tests
+
+| File | What changed |
+| ---- | ------------ |
+| `backend/test/support/TestSession.scala` (new) | `TestSession.customer(app)` and `TestSession.employee(app)` make the cookie of a new session straight in the session store. |
+| `backend/test/support/UserDashboardFakes.scala` | `JsonClient` can send cookies (none by default). New `JsonClient.asEmployee(app)` / `asCustomer(app)` and `UserDashboardFixture.employeeClient()` / `customerClient()`. |
+| `backend/test/unit/controllers/DashboardControllerSpec.scala` | The star, metadata, movie and import tests send an employee session; their checks did not change. New tests: the login sets an HttpOnly cookie that opens the endpoints, a refused login sets none, the logout ends the session (and keeps the customer session), `GET /authenticate` (200 with email and full name, 401 after the logout or for an employee that is not in the database), and each protected endpoint (authenticate, star, metadata, movie, import) answers `401` (no cookie, forged id), `403` (customer session) and `200` (employee session) without reaching the models when refused. |
+| `backend/test/unit/models/UserDashboardModelsEmptyDatabaseSpec.scala` | New test: `EmployeeModel.findByEmail` finds nobody on an empty database. |
+| `frontend/src/app/guards/employee.guard.spec.ts` (new) | `employeeGuard` opens the dashboard with an employee session and goes to `/dashboard/login` on `401`, on `403` and when the backend fails. |
+| `frontend/src/app/services/dashboard.service.spec.ts` | Two new tests for `authenticate()`: the call and its answer, and a `401` reaching the caller. |
+| `frontend/src/app/services/cart.service.spec.ts` | The payment of the checkout test has no `customerId`. |
+| `frontend/e2e/dashboard-access.spec.ts` (new) | `/dashboard` opened directly without login, or with only a customer login, lands on `/dashboard/login`; it opens after the employee login and a refresh; it is blocked again after the logout; the employee cookie is HttpOnly; the dashboard API answers `401` without a session and `403` with a customer session. |
+| `backend/test/unit/controllers/CartControllerSpec.scala` | The requests send a customer session. New tests: every endpoint answers `401` with no cookie, a forged id or an employee session; each customer has their own cart (add, remove, clear, checkout); a new session finds the same cart. |
+| `backend/test/unit/controllers/CartCheckoutSpec.scala` | The checkout is sent as customer 1. New test: the customer of the session is used and the `customerId` of the body is ignored. |
+| `backend/test/integration/CartCheckoutRealDatabaseSpec.scala`, `backend/test/robustness/CartDatabaseDownSpec.scala`, `backend/test/stress/CartStressSpec.scala` | The requests send a customer session. Their checks did not change. |
+| `backend/test/integration/DashboardApiIntegrationSpec.scala`, `backend/test/robustness/DashboardFailureSpec.scala`, `backend/test/stress/UserDashboardStressSpec.scala` | The clients that call star, metadata, movie and import have an employee session. Their checks did not change. New: `authenticate` on the real database (200 with the employee, 401 without a session) and in the database-down list (500, no leak). |
+
+Run them like the other tests: `sbt test` in `backend/`, `npm test` in `frontend/`, and `npx playwright test` in `frontend/` with the backend running.

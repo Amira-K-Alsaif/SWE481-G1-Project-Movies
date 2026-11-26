@@ -62,6 +62,31 @@ describe("DashboardService", () => {
     expectCall("/logout", "POST").flush({ success: true });
   });
 
+  it("authenticate sends GET /api/v1/dashboard/authenticate and gives the employee", () => {
+    let result: unknown;
+    service.authenticate().subscribe((employee) => (result = employee));
+    expectCall("/authenticate", "GET").flush({
+      email: "classta@email.edu",
+      fullname: "TA CS122B",
+    });
+    expect(result).toEqual({
+      email: "classta@email.edu",
+      fullname: "TA CS122B",
+    });
+  });
+
+  it("authenticate passes a 401 on to the caller", () => {
+    let status = 0;
+    service
+      .authenticate()
+      .subscribe({ error: (e: HttpErrorResponse) => (status = e.status) });
+    expectCall("/authenticate", "GET").flush(
+      { error: "Not authenticated" },
+      { status: 401, statusText: "Unauthorized" },
+    );
+    expect(status).toBe(401);
+  });
+
   it("insertStar sends POST /api/v1/dashboard/star with { name, birthYear }", () => {
     service.insertStar("John Doe", 1990).subscribe();
     const req = expectCall("/star", "POST");
