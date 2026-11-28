@@ -65,3 +65,26 @@ CREATE TABLE employees (
 );
 INSERT INTO employees (email, password, fullname)
 VALUES ('classta@email.edu', 'classta', 'TA CS122B');
+
+-- Phase 6: indexes for faster queries (see README, "Phase 6: Performance")
+-- pg_trgm lets PostgreSQL use an index for ILIKE '%text%' searches.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+-- The genres and the cast of a page of movies are read by movieId (the primary keys start with genreId / starId)
+CREATE INDEX IF NOT EXISTS genres_in_movies_movieid_idx ON genres_in_movies (movieId);
+CREATE INDEX IF NOT EXISTS stars_in_movies_movieid_idx ON stars_in_movies (movieId);
+
+-- Advanced search: title, director and star name contain the typed text
+CREATE INDEX IF NOT EXISTS movies_title_trgm_idx ON movies USING gin (title gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS movies_director_trgm_idx ON movies USING gin (director gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS stars_name_trgm_idx ON stars USING gin (name gin_trgm_ops);
+
+-- Full text search and autocomplete on the title
+CREATE INDEX IF NOT EXISTS movies_title_fts_idx ON movies USING gin (to_tsvector('simple', title));
+
+-- Lists sorted by title (the default order), and looking up a star by its exact name
+CREATE INDEX IF NOT EXISTS movies_title_sort_idx ON movies ((lower(title) COLLATE "C"), id);
+CREATE INDEX IF NOT EXISTS stars_name_idx ON stars (name);
+
+-- Customer login looks the customer up by email
+CREATE INDEX IF NOT EXISTS customers_email_idx ON customers (email);
