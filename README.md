@@ -902,3 +902,62 @@ The login, logout and refused-request lines are written by `auth.Sessions`, `aut
 | `backend/test/integration/DashboardApiIntegrationSpec.scala`, `backend/test/robustness/DashboardFailureSpec.scala`, `backend/test/stress/UserDashboardStressSpec.scala` | The clients that call star, metadata, movie and import have an employee session. Their checks did not change. New: `authenticate` on the real database (200 with the employee, 401 without a session) and in the database-down list (500, no leak). |
 
 Run them like the other tests: `sbt test` in `backend/`, `npm test` in `frontend/`, and `npx playwright test` in `frontend/` with the backend running.
+
+## Phase 6: Performance
+
+The goal is that every request answers in under 500 ms. Before this change the database had no indexes besides the primary keys, and a search by star name took about 450 ms (up to 770 ms).
+
+### Indexes
+
+The indexes are at the end of [`DB/database-schema.sql`](DB/database-schema.sql), so a new database gets them automatically.
+
+| Index | Used by |
+|---|---|
+| `genres_in_movies (movieId)`, `stars_in_movies (movieId)` | The genres and the cast of every movie list and movie page (the primary keys start with `genreId` / `starId`, so they cannot be used for a `movieId` lookup) |
+| `pg_trgm` GIN on `movies.title`, `movies.director`, `stars.name` | The advanced search (`ILIKE '%text%'`) |
+| GIN on `to_tsvector('simple', title)` | Full text search and autocomplete |
+| `movies (lower(title) COLLATE "C", id)` | Lists sorted by title, the default order |
+| `stars (name)`, `customers (email)` | Finding a star by its exact name, customer login |
+
+**Existing local database:** run the `-- Phase 6: indexes` block at the end of `DB/database-schema.sql` once (every statement uses `IF NOT EXISTS`), or reload the database.
+
+### Before and after
+
+Each request was sent 3 times to warm up, then 30 times, against the local backend with a customer session. Times are in ms.
+
+| Request | Median before | p95 before | Median after | p95 after |
+|---|---|---|---|---|
+| Genres | 9.4 | 11.3 | 2.9 | 4.0 |
+| Movie detail | 22.8 | 29.8 | 3.7 | 4.6 |
+| Star detail | 7.5 | 8.8 | 3.1 | 4.6 |
+| Browse by genre (Drama, by rating) | 61.3 | 83.4 | 11.7 | 14.3 |
+| Browse by letter (A) | 87.0 | 110.0 | 9.4 | 13.5 |
+| Browse by letter (S, page 20) | 85.1 | 107.3 | 19.3 | 23.2 |
+| Search by title "love" | 96.0 | 112.5 | 8.2 | 9.3 |
+| Search by director "allen" | 88.7 | 98.8 | 7.0 | 7.9 |
+| **Search by star "tom"** | **453.8** | **497.1** | **24.1** | **30.9** |
+| Full text "the" | 158.9 | 176.8 | 7.5 | 8.4 |
+| Autocomplete "lov" | 60.7 | 73.6 | 2.7 | 3.2 |
+| Cart | 4.2 | 7.1 | 1.9 | 2.4 |
+
+The queries already load the genres and the cast of a whole page in two queries (not one per movie), so there were no repeated queries to remove.
+
+### Performance tests
+
+[`backend/test/performance/ResponseTimeSpec.scala`](backend/test/performance/ResponseTimeSpec.scala) sends every Movies API request 20 times on the real database and checks that the 95th percentile is under 500 ms. It also checks that the indexes exist. It runs with the other backend tests in CI.
+
+```bash
+sbt "testOnly performance.ResponseTimeSpec"
+```
+
+### Autocomplete
+
+The home page autocomplete follows CS122B Project 4:
+
+- It starts only with 3 or more characters, and only after the user stops typing for 300 ms (`AUTOCOMPLETE_DELAY_MS`).
+- Every answer is kept in a cache in the page, so a query asked for again is not sent to the backend.
+- It logs to the console when a search starts, whether the suggestions come from the cache or the server, and the suggestion list.
+- The backend returns at most 10 suggestions.
+- The up and down arrows highlight a suggestion and put its title in the search box. Enter opens the highlighted movie. With nothing highlighted, Enter runs the full text search.
+
+Tests: [`home.autocomplete.spec.ts`](frontend/src/app/pages/home/home.autocomplete.spec.ts).

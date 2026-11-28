@@ -1,4 +1,4 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnDestroy, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterModule, Router } from "@angular/router";
 import { BROWSE_LETTERS, GenresResponse } from "../../models/models";
@@ -7,6 +7,14 @@ import { FormsModule } from "@angular/forms";
 import { AuthService } from "../../services/auth.service";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
 
+/** How long the user must stop typing before the autocomplete search starts (CS122B). */
+export const AUTOCOMPLETE_DELAY_MS = 300;
+
+interface Suggestion {
+  id: string;
+  title: string;
+}
+
 @Component({
   selector: "app-home",
   standalone: true,
@@ -14,11 +22,18 @@ import { NavbarComponent } from "../../shared/navbar/navbar.component";
   templateUrl: "./home.component.html",
   styleUrl: "./home.component.css",
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, OnDestroy {
   // Full text search + autocomplete
   fulltextQuery = "";
-  suggestions: { id: string; title: string }[] = [];
+  suggestions: Suggestion[] = [];
   selectedIndex = -1;
+
+  /** Suggestions already fetched, by query, so the same text is never asked for twice. */
+  private suggestionCache = new Map<string, Suggestion[]>();
+  /** The autocomplete search waiting for the user to stop typing. */
+  private autocompleteTimer?: ReturnType<typeof setTimeout>;
+  /** The text the user typed, put back when the arrow keys leave the suggestions. */
+  private typedQuery = "";
 
   browseLetters = BROWSE_LETTERS;
 
@@ -54,31 +69,69 @@ export class HomeComponent implements OnInit {
     return this.movieService.genres;
   }
 
-  /** Fetches autocomplete suggestions for the text typed in the search box. */
+  /** Stops a pending autocomplete search when the page closes. */
+  ngOnDestroy() {
+    clearTimeout(this.autocompleteTimer);
+  }
+
+  /** Starts the autocomplete search 300 ms after the user stops typing, once there are at least 3 characters. */
   onFulltextInput() {
     const query = this.fulltextQuery.trim();
+    this.typedQuery = this.fulltextQuery;
     this.selectedIndex = -1;
+    clearTimeout(this.autocompleteTimer);
     if (query.length < 3) {
       this.suggestions = [];
       return;
     }
-    this.movieService
-      .autocomplete(query)
-      .subscribe((suggestions) => (this.suggestions = suggestions));
+    this.autocompleteTimer = setTimeout(
+      () => this.runAutocomplete(query),
+      AUTOCOMPLETE_DELAY_MS,
+    );
   }
 
-  /** Handles keyboard navigation in the suggestions list. */
+  /** Shows the suggestions of a query, from the cache when it was already asked for, otherwise from the backend. */
+  private runAutocomplete(query: string) {
+    console.log(`Autocomplete search started for "${query}"`);
+    const key = query.toLowerCase();
+    const cached = this.suggestionCache.get(key);
+    if (cached) {
+      console.log("Suggestions taken from the cache");
+      this.showSuggestions(query, cached);
+      return;
+    }
+    console.log("Suggestions requested from the server");
+    this.movieService.autocomplete(query).subscribe((suggestions) => {
+      this.suggestionCache.set(key, suggestions);
+      this.showSuggestions(query, suggestions);
+    });
+  }
+
+  /** Shows a suggestion list, unless the user has typed something else since it was asked for. */
+  private showSuggestions(query: string, suggestions: Suggestion[]) {
+    if (this.fulltextQuery.trim() !== query) return;
+    console.log(
+      "Suggestion list:",
+      suggestions.map((s) => s.title),
+    );
+    this.suggestions = suggestions;
+  }
+
+  /** Handles keyboard navigation in the suggestions list. The highlighted title is put in the search box. */
   onKeyDown(event: KeyboardEvent) {
     const count = this.suggestions.length;
     if (count === 0) return;
 
-    if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      this.selectedIndex = (this.selectedIndex + 1) % count;
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
+      // -1 is the text the user typed, before the first suggestion
+      const step = event.key === "ArrowDown" ? 1 : -1;
       this.selectedIndex =
-        this.selectedIndex <= 0 ? count - 1 : this.selectedIndex - 1;
+        ((this.selectedIndex + 1 + step + count + 1) % (count + 1)) - 1;
+      this.fulltextQuery =
+        this.selectedIndex >= 0
+          ? this.suggestions[this.selectedIndex].title
+          : this.typedQuery;
     } else if (event.key === "Enter" && this.selectedIndex >= 0) {
       event.preventDefault();
       this.onSuggestionClick(this.suggestions[this.selectedIndex]);
@@ -89,7 +142,7 @@ export class HomeComponent implements OnInit {
   }
 
   /** Handles a click on a suggestion. */
-  onSuggestionClick(s: { id: string; title: string }) {
+  onSuggestionClick(s: Suggestion) {
     this.router.navigate(["/movies", s.id]);
   }
 
