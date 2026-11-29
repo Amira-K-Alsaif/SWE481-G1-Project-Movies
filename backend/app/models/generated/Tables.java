@@ -4,6 +4,7 @@
 package models.generated;
 
 
+import models.generated.tables.BrowsingHistory;
 import models.generated.tables.Creditcards;
 import models.generated.tables.Customers;
 import models.generated.tables.Employees;
@@ -19,8 +20,13 @@ import models.generated.tables.StarsInMovies;
 /**
  * Convenience access to all tables in public.
  */
-@SuppressWarnings({ "all", "unchecked", "rawtypes" })
+@SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>public.browsing_history</code>.
+     */
+    public static final BrowsingHistory BROWSING_HISTORY = BrowsingHistory.BROWSING_HISTORY;
 
     /**
      * The table <code>public.creditcards</code>.
