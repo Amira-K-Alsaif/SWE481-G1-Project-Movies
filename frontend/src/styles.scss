@@ -181,6 +181,50 @@ $utilities: map-merge(
         "card": 15rem,
       ),
     ),
+    "scrollbar-width": (
+      property: scrollbar-width,
+      class: scrollbar,
+      values: (
+        "none": none,
+      ),
+    ),
+    "drop-shadow": (
+      property: filter,
+      class: drop-shadow,
+      values: (
+        "glow": unquote(
+            "drop-shadow(0 0 3px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 10px rgba(167, 139, 250, 0.9))"
+          ),
+      ),
+    ),
+    "scroll-snap-type": (
+      property: scroll-snap-type,
+      class: snap,
+      values: (
+        "x": unquote("x proximity"),
+      ),
+    ),
+    "scroll-snap-align": (
+      property: scroll-snap-align,
+      class: snap-align,
+      values: (
+        "start": start,
+      ),
+    ),
+    "scroll-behavior": (
+      property: scroll-behavior,
+      class: scroll,
+      values: (
+        "smooth": smooth,
+      ),
+    ),
+    "width-card": (
+      property: width,
+      class: w,
+      values: (
+        "card": 12rem,
+      ),
+    ),
     "max-width-ch": (
       property: max-width,
       class: mw,

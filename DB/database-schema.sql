@@ -88,3 +88,14 @@ CREATE INDEX IF NOT EXISTS stars_name_idx ON stars (name);
 
 -- Customer login looks the customer up by email
 CREATE INDEX IF NOT EXISTS customers_email_idx ON customers (email);
+
+
+-- Phase 7: browsing history for the movie recommendations (see README, "Phase 7: Recommendations")
+-- One row per customer and movie: viewedAt is the last time the customer opened the movie.
+CREATE TABLE IF NOT EXISTS browsing_history (
+    customerId INTEGER NOT NULL REFERENCES customers(id),
+    movieId VARCHAR(10) NOT NULL REFERENCES movies(id),
+    viewedAt TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (customerId, movieId)
+);
+CREATE INDEX IF NOT EXISTS browsing_history_customer_idx ON browsing_history (customerId, viewedAt DESC);

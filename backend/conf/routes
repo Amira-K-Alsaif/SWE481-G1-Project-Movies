@@ -16,6 +16,9 @@ GET    /api/v1/movie/star/:starID         controllers.MovieController.starDetail
 GET     /api/v1/movie/fulltext             controllers.MovieController.fullTextSearch()
 GET     /api/v1/movie/autocomplete         controllers.MovieController.autocomplete()
 
+#Recommendations API
+GET     /api/v1/recommendation             controllers.RecommendationController.recommended()
+
 #Cart-related API
 GET     /api/v1/cart                        controllers.CartController.view()
 POST    /api/v1/cart                        controllers.CartController.add()

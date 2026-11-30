@@ -58,7 +58,8 @@ class DashboardApiIntegrationSpec extends PlaySpec with BeforeAndAfterAll with U
     "customers",
     "sales",
     "ratings",
-    "employees"
+    "employees",
+    "browsing_history"
   )
 
   "POST /api/v1/dashboard/login with the real database" must {

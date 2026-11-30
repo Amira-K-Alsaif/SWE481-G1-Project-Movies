@@ -1,11 +1,22 @@
-import { Component, OnDestroy, OnInit } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterModule, Router } from "@angular/router";
-import { BROWSE_LETTERS, GenresResponse } from "../../models/models";
+import {
+  BROWSE_LETTERS,
+  GenresResponse,
+  MovieDetailResponse,
+} from "../../models/models";
 import { MovieService } from "../../services/movie.service";
 import { FormsModule } from "@angular/forms";
 import { AuthService } from "../../services/auth.service";
 import { NavbarComponent } from "../../shared/navbar/navbar.component";
+import { posterHueClass } from "../../shared/poster-hue";
 
 /** How long the user must stop typing before the autocomplete search starts (CS122B). */
 export const AUTOCOMPLETE_DELAY_MS = 300;
@@ -37,6 +48,19 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   browseLetters = BROWSE_LETTERS;
 
+  /** The movies recommended for the customer. The section stays hidden while this is empty. */
+  recommended: MovieDetailResponse[] = [];
+
+  /** The row of recommended cards, which scrolls sideways. */
+  @ViewChild("recommendedRow") recommendedRow?: ElementRef<HTMLElement>;
+
+  /** Whether there are cards hidden on the left or on the right of the row (shows the arrows). */
+  canScrollLeft = false;
+  canScrollRight = false;
+
+  /** The color class of a movie card, taken from its title. */
+  posterHueClass = posterHueClass;
+
   // Search form model
   searchForm = {
     title: "",
@@ -51,9 +75,36 @@ export class HomeComponent implements OnInit, OnDestroy {
     private router: Router,
   ) {}
 
-  /** Loads the genres when the component is initialized. */
+  /** Scrolls the recommended row one page to the left (-1) or to the right (1). */
+  scrollRecommended(direction: -1 | 1) {
+    const row = this.recommendedRow?.nativeElement;
+    if (!row) return;
+    row.scrollBy({
+      left: direction * row.clientWidth * 0.8,
+      behavior: "smooth",
+    });
+  }
+
+  /** Shows the left arrow when the row is scrolled, and the right arrow while there is more to see. */
+  updateArrows() {
+    const row = this.recommendedRow?.nativeElement;
+    if (!row) return;
+    this.canScrollLeft = row.scrollLeft > 0;
+    this.canScrollRight =
+      row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+  }
+
+  /** Loads the genres and the recommended movies when the component is initialized. */
   ngOnInit() {
     this.movieService.loadGenres();
+    this.movieService.getRecommendations().subscribe({
+      next: (answer) => {
+        this.recommended = answer.movies;
+        setTimeout(() => this.updateArrows());
+      },
+      // the page works without recommendations, so a failure only hides the section
+      error: () => (this.recommended = []),
+    });
   }
 
   /** Logs the user out, then goes back to the login page. */

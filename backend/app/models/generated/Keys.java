@@ -4,6 +4,7 @@
 package models.generated;
 
 
+import models.generated.tables.BrowsingHistory;
 import models.generated.tables.Creditcards;
 import models.generated.tables.Customers;
 import models.generated.tables.Employees;
@@ -14,6 +15,7 @@ import models.generated.tables.Ratings;
 import models.generated.tables.Sales;
 import models.generated.tables.Stars;
 import models.generated.tables.StarsInMovies;
+import models.generated.tables.records.BrowsingHistoryRecord;
 import models.generated.tables.records.CreditcardsRecord;
 import models.generated.tables.records.CustomersRecord;
 import models.generated.tables.records.EmployeesRecord;
@@ -36,13 +38,14 @@ import org.jooq.impl.Internal;
  * A class modelling foreign key relationships and constraints of tables in
  * public.
  */
-@SuppressWarnings({ "all", "unchecked", "rawtypes" })
+@SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Keys {
 
     // -------------------------------------------------------------------------
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<BrowsingHistoryRecord> BROWSING_HISTORY_PKEY = Internal.createUniqueKey(BrowsingHistory.BROWSING_HISTORY, DSL.name("browsing_history_pkey"), new TableField[] { BrowsingHistory.BROWSING_HISTORY.CUSTOMERID, BrowsingHistory.BROWSING_HISTORY.MOVIEID }, true);
     public static final UniqueKey<CreditcardsRecord> CREDITCARDS_PKEY = Internal.createUniqueKey(Creditcards.CREDITCARDS, DSL.name("creditcards_pkey"), new TableField[] { Creditcards.CREDITCARDS.ID }, true);
     public static final UniqueKey<CustomersRecord> CUSTOMERS_PKEY = Internal.createUniqueKey(Customers.CUSTOMERS, DSL.name("customers_pkey"), new TableField[] { Customers.CUSTOMERS.ID }, true);
     public static final UniqueKey<EmployeesRecord> EMPLOYEES_PKEY = Internal.createUniqueKey(Employees.EMPLOYEES, DSL.name("employees_pkey"), new TableField[] { Employees.EMPLOYEES.EMAIL }, true);
@@ -58,6 +61,9 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<BrowsingHistoryRecord, CustomersRecord> BROWSING_HISTORY__BROWSING_HISTORY_CUSTOMERID_FKEY = Internal.createForeignKey(BrowsingHistory.BROWSING_HISTORY, DSL.name("browsing_history_customerid_fkey"), new TableField[] { BrowsingHistory.BROWSING_HISTORY.CUSTOMERID }, Keys.CUSTOMERS_PKEY, new TableField[] { Customers.CUSTOMERS.ID }, true);
+    public static final ForeignKey<BrowsingHistoryRecord, MoviesRecord> BROWSING_HISTORY__BROWSING_HISTORY_MOVIEID_FKEY = Internal.createForeignKey(BrowsingHistory.BROWSING_HISTORY, DSL.name("browsing_history_movieid_fkey"), new TableField[] { BrowsingHistory.BROWSING_HISTORY.MOVIEID }, Keys.MOVIES_PKEY, new TableField[] { Movies.MOVIES.ID }, true);
+    public static final ForeignKey<CustomersRecord, CreditcardsRecord> CUSTOMERS__CUSTOMERS_CCID_FKEY = Internal.createForeignKey(Customers.CUSTOMERS, DSL.name("customers_ccid_fkey"), new TableField[] { Customers.CUSTOMERS.CCID }, Keys.CREDITCARDS_PKEY, new TableField[] { Creditcards.CREDITCARDS.ID }, true);
     public static final ForeignKey<GenresInMoviesRecord, GenresRecord> GENRES_IN_MOVIES__GENRES_IN_MOVIES_GENREID_FKEY = Internal.createForeignKey(GenresInMovies.GENRES_IN_MOVIES, DSL.name("genres_in_movies_genreid_fkey"), new TableField[] { GenresInMovies.GENRES_IN_MOVIES.GENREID }, Keys.GENRES_PKEY, new TableField[] { Genres.GENRES.ID }, true);
     public static final ForeignKey<GenresInMoviesRecord, MoviesRecord> GENRES_IN_MOVIES__GENRES_IN_MOVIES_MOVIEID_FKEY = Internal.createForeignKey(GenresInMovies.GENRES_IN_MOVIES, DSL.name("genres_in_movies_movieid_fkey"), new TableField[] { GenresInMovies.GENRES_IN_MOVIES.MOVIEID }, Keys.MOVIES_PKEY, new TableField[] { Movies.MOVIES.ID }, true);
     public static final ForeignKey<RatingsRecord, MoviesRecord> RATINGS__RATINGS_MOVIEID_FKEY = Internal.createForeignKey(Ratings.RATINGS, DSL.name("ratings_movieid_fkey"), new TableField[] { Ratings.RATINGS.MOVIEID }, Keys.MOVIES_PKEY, new TableField[] { Movies.MOVIES.ID }, true);

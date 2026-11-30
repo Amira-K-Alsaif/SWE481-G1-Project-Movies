@@ -160,6 +160,17 @@ class MovieModel @Inject() (dsl: DSLContext) {
     withGenresAndStars(rows).headOption
   }
 
+  /** Returns the full detail of the movies with the given IDs, in the order of the IDs. An ID that matches no movie is
+    * left out.
+    */
+  def findByIds(ids: List[String]): List[MovieDetail] =
+    if (ids.isEmpty) Nil
+    else {
+      val found = withGenresAndStars(movieRows.where(MOVIES.ID.in(ids.asJava)).fetch().asScala.toList)
+      val byId  = found.map(movie => movie.id -> movie).toMap
+      ids.flatMap(byId.get)
+    }
+
   /** Counts how many movies are tagged with a given genre. */
   def countByGenre(genreId: Int): Int =
     countOf(dsl.selectCount().from(GENRES_IN_MOVIES).where(GENRES_IN_MOVIES.GENREID.eq(Int.box(genreId))))

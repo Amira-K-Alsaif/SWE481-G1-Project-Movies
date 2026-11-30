@@ -79,6 +79,7 @@ object DashboardDb {
     Seq(
       s"DELETE FROM stars_in_movies WHERE movieId IN ($movies) OR starId IN (SELECT id FROM stars WHERE name LIKE ?)",
       s"DELETE FROM genres_in_movies WHERE movieId IN ($movies) OR genreId IN (SELECT id FROM genres WHERE name LIKE ?)",
+      s"DELETE FROM browsing_history WHERE movieId IN ($movies)",
       s"DELETE FROM ratings WHERE movieId IN ($movies)",
       s"DELETE FROM sales WHERE movieId IN ($movies)",
       "DELETE FROM movies WHERE id LIKE ? OR title LIKE ?",
