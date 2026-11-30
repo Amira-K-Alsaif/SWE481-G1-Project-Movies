@@ -5,6 +5,7 @@ import {
   MovieDetailResponse,
   GenresResponse,
   PAGE_SIZE,
+  RECOMMENDATION_LIMIT,
 } from "../models/models";
 import { HttpClient } from "@angular/common/http";
 import { environment } from "../../environments/environment";
@@ -96,6 +97,15 @@ export class MovieService {
   ): Observable<{ movies: MovieDetailResponse[]; totalCount: number }> {
     return this.http.get<{ movies: MovieDetailResponse[]; totalCount: number }>(
       `${this.baseUrl}/api/v1/movie/fulltext?q=${encodeURIComponent(query)}&page=${page}&pageSize=${pageSize}`,
+    );
+  }
+
+  /** Fetches the movies recommended for the logged-in customer. */
+  getRecommendations(
+    limit = RECOMMENDATION_LIMIT,
+  ): Observable<{ movies: MovieDetailResponse[]; totalCount: number }> {
+    return this.http.get<{ movies: MovieDetailResponse[]; totalCount: number }>(
+      `${this.baseUrl}/api/v1/recommendation?limit=${limit}`,
     );
   }
 

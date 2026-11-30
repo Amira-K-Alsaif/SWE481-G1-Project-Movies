@@ -168,4 +168,107 @@
       </div>
     </section>
   </div>
+
+  <!-- Recommended for you -->
+  <section class="mt-5" id="recommended" *ngIf="recommended.length > 0">
+    <h2 class="h4 fw-bolder tracking-tight mb-3">Recommended for you</h2>
+    <div class="position-relative">
+      <button
+        type="button"
+        class="btn btn-link border-0 text-white lh-1 px-2 py-0 position-absolute top-50 start-0 translate-middle-y ms-2 z-3"
+        aria-label="Previous recommendations"
+        *ngIf="canScrollLeft"
+        (click)="scrollRecommended(-1)"
+      >
+        <svg
+          class="drop-shadow-glow"
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 5 9.8 10.8Q8.6 12 9.8 13.2L15 19" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="btn btn-link border-0 text-white lh-1 px-2 py-0 position-absolute top-50 end-0 translate-middle-y me-2 z-3"
+        aria-label="Next recommendations"
+        *ngIf="canScrollRight"
+        (click)="scrollRecommended(1)"
+      >
+        <svg
+          class="drop-shadow-glow"
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 5 14.2 10.8Q15.4 12 14.2 13.2L9 19" />
+        </svg>
+      </button>
+      <div
+        #recommendedRow
+        class="d-flex flex-nowrap gap-3 overflow-x-auto scrollbar-none scroll-smooth snap-x pt-2 pb-5"
+        (scroll)="updateArrows()"
+      >
+        <div
+          class="flex-shrink-0 w-card snap-align-start"
+          *ngFor="let movie of recommended"
+        >
+          <div class="d-flex flex-column gap-2 h-100">
+            <div
+              class="position-relative d-flex flex-column gap-2 p-card rounded-4 min-h-card text-white bg-poster shadow-inset transition-card lift-3-hover shadow-hover-poster-hover flex-grow-1"
+              [ngClass]="posterHueClass(movie.title)"
+            >
+              <h5 class="m-0 fw-bolder fs-card-title lh-title tracking-tight">
+                <a
+                  class="text-reset text-decoration-none text-decoration-underline-hover stretched-link"
+                  [routerLink]="['/movies', movie.id]"
+                >
+                  {{ movie.title }}
+                </a>
+              </h5>
+
+              <div class="mt-auto d-flex align-items-center gap-3 small">
+                <span
+                  class="badge rounded-pill bg-white text-plum fw-bolder fs-pill d-inline-flex flex-row-reverse gap-1"
+                  ><span>{{ movie.rating }}</span
+                  ><span aria-hidden="true">★</span></span
+                >
+                <span>{{ movie.year }}</span>
+              </div>
+
+              <p class="m-0 fs-card-info lh-info">
+                <span class="me-1 text-white-50">Director:</span>
+                <span>{{ movie.director }}</span>
+              </p>
+
+              <div class="d-flex flex-wrap gap-1 mt-auto">
+                <ng-container *ngFor="let genre of movie.genres">
+                  <a
+                    class="position-relative z-3 badge rounded-pill bg-white bg-opacity-16 bg-opacity-28-hover border border-white border-opacity-18 text-white fw-medium text-decoration-none text-decoration-underline-hover"
+                    [routerLink]="['/movies']"
+                    [queryParams]="{ genre: genre.id, genreText: genre.text }"
+                  >
+                    {{ genre.text }}
+                  </a>
+                </ng-container>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>

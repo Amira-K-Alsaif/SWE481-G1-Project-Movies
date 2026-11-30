@@ -86,6 +86,9 @@ export const BROWSE_LETTERS: string[] = [
 /** Default number of movies shown per page. */
 export const PAGE_SIZE = 12;
 
+/** How many recommended movies the home page asks for (they are in a row that scrolls sideways). */
+export const RECOMMENDATION_LIMIT = 10;
+
 /** An item in the cart, as returned by the backend. */
 export interface CartItem {
   movieId: string;
