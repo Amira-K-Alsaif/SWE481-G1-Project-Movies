@@ -51,14 +51,18 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
     Cookie(Sessions.CustomerCookie, store.create(CustomerPrincipal(490001, "jbrown@ics185.edu")))
 
   /** The controller with fake models; `movies` is the whole content of the fake database. */
-  private class Fixture(movies: List[MovieDetail] = allMovies) {
+  private class Fixture(
+    movies: List[MovieDetail] = allMovies,
+    val recommendations: FakeRecommendationModel = new FakeRecommendationModel()
+  ) {
     val movieModel = new FakeMovieModel(movies)
     val controller = new MovieController(
       components,
       customerAction,
       new FakeGenreModel(genres),
       movieModel,
-      new FakeStarModel(List(MovieTestData.marlonBrando))
+      new FakeStarModel(List(MovieTestData.marlonBrando)),
+      recommendations
     )
   }
 
@@ -87,6 +91,21 @@ class MovieControllerSpec extends PlaySpec with BeforeAndAfterAll {
         expectJson(get(f.controller.movieDetail("tt0000000")), NOT_FOUND, "movieDetail(tt0000000)") mustBe
           Json.obj("success" -> false, "error" -> "Movie not found")
       }
+    }
+  }
+
+  "movieDetail and the browsing history" must {
+    "save the opened movie for the customer of the session, and nothing for an unknown movie" in {
+      val f = new Fixture()
+      expectJson(get(f.controller.movieDetail("tt0416320")), OK, "movieDetail(tt0416320)")
+      f.recommendations.calls.toList mustBe List(Call("recordView", List(490001, "tt0416320")))
+      expectJson(get(f.controller.movieDetail("tt0000000")), NOT_FOUND, "movieDetail(tt0000000)")
+      f.recommendations.calls.toList mustBe List(Call("recordView", List(490001, "tt0416320")))
+    }
+
+    "still answer 200 with the movie when the history cannot be saved" in {
+      val f = new Fixture(recommendations = new FakeRecommendationModel(failing = true))
+      expectJson(get(f.controller.movieDetail("tt0416320")), OK, "movieDetail(tt0416320)") mustBe movieJson(first)
     }
   }
 

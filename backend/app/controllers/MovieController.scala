@@ -7,7 +7,9 @@ import play.api.libs.json._
 import models.GenreModel
 import models.MovieDetail
 import models.MovieModel
+import models.RecommendationModel
 import models.StarModel
+import play.api.Logger
 import scala.util.control.NonFatal
 
 /** Controller for managing movies: search, details, genre, title, star info. Every endpoint needs a customer session:
@@ -19,14 +21,26 @@ class MovieController @Inject() (
   customerAction: CustomerAction,
   genreModel: GenreModel,
   movieModel: MovieModel,
-  starModel: StarModel
+  starModel: StarModel,
+  recommendationModel: RecommendationModel
 ) extends BaseController {
+
+  private val logger = Logger(getClass)
 
   /** Runs an action's work and turns any failure (for example the database being down) into a clean 500 answer. */
   private def safely(work: => Result): Result =
     try work
     catch {
       case NonFatal(_) => InternalServerError(Json.obj("error" -> "Internal server error"))
+    }
+
+  /** Saves that the customer opened a movie, for the recommendations. A failure is only logged: the movie page must
+    * open even when the history cannot be saved.
+    */
+  private def rememberView(customerId: Int, movieId: String): Unit =
+    try recommendationModel.recordView(customerId, movieId)
+    catch {
+      case NonFatal(e) => logger.warn(s"Browsing history not saved: ${e.getClass.getSimpleName}")
     }
 
   /** A movie as the API returns it: its fields, rating, genres and stars. */
@@ -100,6 +114,7 @@ class MovieController @Inject() (
     *
     * Logic:
     *   - Retrieves full information about a movie by ID
+    *   - Saves the movie in the browsing history of the customer, for the recommendations
     *
     * @param movieID
     *   The unique movie ID
@@ -113,8 +128,10 @@ class MovieController @Inject() (
   def movieDetail(movieID: String) = customerAction { implicit request =>
     safely {
       movieModel.findById(movieID) match {
-        case Some(movie) => Ok(movieJson(movie))
-        case None        => NotFound(Json.obj("success" -> false, "error" -> "Movie not found"))
+        case Some(movie) =>
+          rememberView(request.customerId, movie.id)
+          Ok(movieJson(movie))
+        case None => NotFound(Json.obj("success" -> false, "error" -> "Movie not found"))
       }
     }
   }
