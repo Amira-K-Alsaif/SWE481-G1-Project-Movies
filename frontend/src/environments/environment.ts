@@ -1,4 +1,5 @@
 export const environment = {
   production: false,
-  backendBaseUrl: "http://localhost:9000",
+  // The backend runs on HTTPS (see README, "Phase 6: HTTPS")
+  backendBaseUrl: "https://localhost:9443",
 };

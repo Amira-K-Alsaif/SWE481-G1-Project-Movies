@@ -29,12 +29,17 @@ class SessionFixture(
     FakeUserModel.default + ((SecondCustomer.user.email, SecondCustomer.password) -> SecondCustomer.user)
   ),
   dsl: DSLContext = TestApp.emptyDsl,
-  idleTimeout: String = "30 minutes"
+  idleTimeout: String = "30 minutes",
+  cookieSecure: Boolean = false
 ) {
+  // The cookie flag and the CORS origin are set here, so the tests do not depend on the HTTPS values of backend/.env
   val app: Application = new GuiceApplicationBuilder()
     .configure(
-      "play.modules.disabled"   -> Seq("play.api.db.DBModule", "play.api.db.HikariCPModule"),
-      "app.session.idleTimeout" -> idleTimeout
+      "play.modules.disabled"            -> Seq("play.api.db.DBModule", "play.api.db.HikariCPModule"),
+      "app.session.idleTimeout"          -> idleTimeout,
+      "app.session.cookieSecure"         -> cookieSecure,
+      "app.frontend.frontendurl"         -> "http://localhost:4200",
+      "play.filters.cors.allowedOrigins" -> Seq("http://localhost:4200")
     )
     .overrides(bind[DSLContext].toInstance(dsl), bind[UserModel].toInstance(users))
     .build()

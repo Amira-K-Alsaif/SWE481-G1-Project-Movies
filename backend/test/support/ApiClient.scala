@@ -34,10 +34,13 @@ class ApiClient(app: Application) {
 
 object ApiClient {
 
+  /** The customer of the requests: 490001 (jbrown@ics185.edu). */
+  val CustomerId: Int = 490001
+
   /** The cookie of a new session of customer 490001 (jbrown@ics185.edu), made straight in the session store. */
   def customerCookie(app: Application): Cookie =
     Cookie(
       Sessions.CustomerCookie,
-      app.injector.instanceOf[SessionStore].create(CustomerPrincipal(490001, "jbrown@ics185.edu"))
+      app.injector.instanceOf[SessionStore].create(CustomerPrincipal(CustomerId, "jbrown@ics185.edu"))
     )
 }

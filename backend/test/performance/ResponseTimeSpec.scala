@@ -9,7 +9,7 @@ import play.api.test.Helpers._
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Future}
 import scala.jdk.CollectionConverters._
-import support.ApiClient
+import support.{ApiClient, RestoresBrowsingHistory}
 
 /** Performance tests (Phase 6): every Movies API request must answer in under 500 ms.
   *
@@ -17,7 +17,7 @@ import support.ApiClient
   * database are warm, then 20 more times; the 95th percentile of those 20 times must be under 500 ms. The searches are
   * the slowest ones before the indexes of `DB/database-schema.sql` (a star name took about 450 ms).
   */
-class ResponseTimeSpec extends PlaySpec with GuiceOneAppPerSuite {
+class ResponseTimeSpec extends PlaySpec with GuiceOneAppPerSuite with RestoresBrowsingHistory {
 
   implicit lazy val mat: org.apache.pekko.stream.Materializer = app.materializer
 

@@ -25,6 +25,14 @@ target/
 *.log
 logs/
 
+# HTTPS keystore, certificates and keys (scripts/generate-https-cert.sh writes certs/)
+certs/
+*.p12
+*.jks
+*.pem
+*.key
+*.crt
+
 # Environment files
 *.env
 !config/config.example.env
