@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { environment } from "../src/environments/environment";
 import { loginAsCustomer } from "./support/customer-login";
+
+const BACKEND = environment.backendBaseUrl;
 
 /**
  * End-to-end checks of the customer access control (Phase 6). The customer
  * pages open only with a customer session; typing their URL without one
- * lands on the login page ("/"). They need the real backend and database.
+ * lands on the login page ("/"), and so does the next page after the session
+ * ends on the server. They need the real backend and database.
  */
 const PROTECTED_PAGES = [
   "/home",
@@ -64,6 +68,29 @@ test("after logging out the protected pages are blocked again", async ({
     await page.goto(path);
     await expect(page).toHaveURL(LOGIN_PAGE);
   }
+});
+
+test("when the session ends on the server, the next page goes back to the login page", async ({
+  page,
+  context,
+  playwright,
+}) => {
+  await loginAsCustomer(page);
+  // End the session on the server only (like the idle timeout): the browser keeps its cookie.
+  const sid = (await context.cookies()).find(
+    (c) => c.name === "fabflix_customer_sid",
+  );
+  const other = await playwright.request.newContext({
+    extraHTTPHeaders: { Cookie: `fabflix_customer_sid=${sid?.value}` },
+  });
+  await other.post(`${BACKEND}/api/v1/user/logout`);
+  await other.dispose();
+
+  // In-app navigation, no reload: the page's request answers 401.
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
+  await expect(page).toHaveURL(LOGIN_PAGE);
+  await page.goto("/cart");
+  await expect(page).toHaveURL(LOGIN_PAGE);
 });
 
 test("the session cookie is HttpOnly and holds no customer data", async ({

@@ -4,13 +4,13 @@ import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.libs.json._
 import play.api.test.Helpers._
-import support.ApiClient
+import support.{ApiClient, RestoresBrowsingHistory}
 import support.MovieAssertions.expectJson
 
 /** Runs the whole app against the real database (the DB_* settings from backend/.env). One test per endpoint. They fail
   * with 501 until the endpoints are written.
   */
-class MovieApiIntegrationSpec extends PlaySpec with GuiceOneAppPerSuite {
+class MovieApiIntegrationSpec extends PlaySpec with GuiceOneAppPerSuite with RestoresBrowsingHistory {
 
   implicit lazy val mat: org.apache.pekko.stream.Materializer = app.materializer
 

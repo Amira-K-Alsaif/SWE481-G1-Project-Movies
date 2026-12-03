@@ -8,7 +8,7 @@ import play.api.test.Helpers._
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Future}
-import support.ApiClient
+import support.{ApiClient, RestoresBrowsingHistory}
 
 /** Stress tests for the Movies API (Phase 3).
   *
@@ -20,7 +20,7 @@ import support.ApiClient
   *
   * Until Phase 4 every request answers 501, so the tests fail with "501 was not equal to 200".
   */
-class MovieApiStressSpec extends PlaySpec with GuiceOneAppPerSuite {
+class MovieApiStressSpec extends PlaySpec with GuiceOneAppPerSuite with RestoresBrowsingHistory {
 
   implicit lazy val mat: org.apache.pekko.stream.Materializer = app.materializer
 

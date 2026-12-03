@@ -47,6 +47,12 @@ class UserSessionSpec extends PlaySpec with SessionSteps {
       cookie.maxAge mustBe None
     }
 
+    "mark the session cookie Secure when the app runs on HTTPS (SESSION_COOKIE_SECURE=true)" in
+      SessionFixture.run(new SessionFixture(cookieSecure = true)) { f =>
+        import f.mat
+        loginFor(f.client(), Accounts.customer.email, Accounts.customerPassword).secure mustBe true
+      }
+
     "not use Play's client-side session cookie" in withApp { f =>
       import f.mat
       val result = f
